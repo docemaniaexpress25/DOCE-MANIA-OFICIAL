@@ -3,30 +3,30 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { authHeaders } from '@/services/userService';
 import ConfirmModal from '@/components/doce/ConfirmModal';
-import { ArrowLeft, Banknote, Lock, Printer, Receipt, RefreshCw, Smartphone, Trash2 } from 'lucide-react';
 // BLOCO 246/251: valor por extenso dos recibos (mesmo padrão do caixa do Deivid)
 import { valorPorExtenso } from '@/lib/extenso';
 
 /**
- * BLOCO 251 — CAIXA POR VENDEDOR SIMPLES (regra final do dono, 29/11/2026):
- *   "eu quero um caixa simples fechado de periodo a periodo pelo admin,
- *    onde ele tera o filtro de vendedores e clicando em cima do vendedor
- *    vera seu caixa em dinheiro e pix, quando o admin fechar o caixa gera
- *    um recibo e assim o caixa zera! VENDA A PRAZO NAO ENTRAM nesse sistema!
- *    APENAS VENDAS A VISTA FEITA NA PRONTA ENTREGA porque vendas na
- *    pre-venda fecha caixa na pre-venda!"
+ * BLOCO 252 — CAIXA DO VENDEDOR: EXCLUSIVO PRONTA ENTREGA (regra reforçada
+ * pelo dono, 30/11/2026):
+ *   "o caixa do vendedor deve ser EXCLUSIVO de vendas a pronta entrega!
+ *    tela caixa do vendedor apenas pronta entrega! venda a vista recebidas
+ *    na hora da venda, dinheiro e pix!"
  *
- * TELA SIMPLES, só o essencial:
- *   - ADMIN/SECRETARIO: FILTRO DE VENDEDORES (cards com o total aberto de
- *     cada um) -> clique -> CAIXA do vendedor em DINHEIRO e PIX.
- *   - VENDEDOR logado: vê o próprio caixa direto (sem fechar).
- *   - FECHAR (só admin): recibo de ENTREGA numerado abre sozinho e o caixa
- *     ZERA (novo período começa vazio).
- *   - Cada lançamento tem RECIBO individual (clique na linha).
- *   - Histórico de fechamentos com reimpressão da mesma via.
- *   - VENDA A PRAZO NÃO EXISTE aqui; pré-venda também não (fecha lá).
+ * REGRA (v3 — substitui o 251):
+ *   - ENTRA: venda à vista de PRONTA ENTREGA (tipo_venda = 'PRONTA') paga
+ *     NA HORA em DINHEIRO ou PIX.
+ *   - NÃO ENTRA: venda a prazo (boleto), pré-venda (fecha caixa na
+ *     pré-venda), depósito (não é recebido na hora).
+ *   - ADMIN: FILTRO DE VENDEDORES (cards) -> toque -> caixa do vendedor ->
+ *     FECHAR CAIXA por período: RECIBO DE ENTREGA numerado abre sozinho e
+ *     os contadores ZERAM.
+ *   - VENDEDOR logado: vê o próprio caixa (sem fechar).
+ *   - Cada lançamento tem RECIBO individual (toque na linha).
+ *   - VISUAL: mesma estrutura do app (CaixaFechamento) — cards brancos
+ *     rounded-3xl, labels micro font-black uppercase, cinza/emerald/violet.
  *
- * SQL pendente (251): banner amigável apontando /bloco251-caixa-vendedor.sql.
+ * SQL pendente (252): banner apontando /bloco252-caixa-vendedor.sql.
  */
 
 interface VendedorLista {
@@ -35,7 +35,6 @@ interface VendedorLista {
   rota?: string | null;
   abertoDinheiro: number;
   abertoPix: number;
-  abertoDeposito: number;
   abertoTotal: number;
   qtdeAberta: number;
 }
@@ -61,7 +60,7 @@ interface FechamentoCx {
   fechadoPorNome?: string | null;
   janelaInicio?: string | null;
   reciboNumero?: number | null;
-  totais: { dinheiro: number; pix: number; deposito: number; total: number };
+  totais: { dinheiro: number; pix: number; deposito?: number; total: number };
   qtdePagamentos: number;
   observacao?: string | null;
 }
@@ -79,9 +78,9 @@ const hora = (iso: string) => {
 };
 
 const METODO: Record<string, { txt: string; cls: string }> = {
-  DINHEIRO: { txt: 'Dinheiro', cls: 'bg-emerald-600 text-white' },
-  PIX: { txt: 'Pix', cls: 'bg-violet-600 text-white' },
-  DEPOSITO: { txt: 'Depósito', cls: 'bg-slate-600 text-white' },
+  DINHEIRO: { txt: 'DINHEIRO', cls: 'bg-emerald-600 text-white' },
+  PIX: { txt: 'PIX', cls: 'bg-violet-600 text-white' },
+  DEPOSITO: { txt: 'DEPOSITO', cls: 'bg-gray-400 text-white' },
 };
 
 // ---------------------------------------------------------------------------
@@ -135,9 +134,9 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   const [vendedorSel, setVendedorSel] = useState<string>(''); // '' = lista (gestor)
   const [vendedorAtual, setVendedorAtual] = useState<{ id: string; nome: string; rota?: string | null } | null>(null);
 
-  // Caixa aberto (só à vista — regra 251)
+  // Caixa aberto (só dinheiro e pix recebidos na hora — regra 252)
   const [pagamentos, setPagamentos] = useState<PagamentoCx[]>([]);
-  const [totais, setTotais] = useState({ dinheiro: 0, pix: 0, deposito: 0, total: 0 });
+  const [totais, setTotais] = useState({ dinheiro: 0, pix: 0, total: 0 });
   const [desde, setDesde] = useState<string | null>(null);
   const [atualizadoEm, setAtualizadoEm] = useState<Date | null>(null);
 
@@ -185,7 +184,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
 
       setVendedorAtual(d.vendedor || null);
       setPagamentos((d.aberto?.pagamentos as PagamentoCx[]) || []);
-      setTotais(d.aberto?.totais || { dinheiro: 0, pix: 0, deposito: 0, total: 0 });
+      setTotais(d.aberto?.totais || { dinheiro: 0, pix: 0, total: 0 });
       setDesde(d.aberto?.desde || null);
       setHistorico((d.historico as FechamentoCx[]) || []);
       setAtualizadoEm(new Date());
@@ -226,7 +225,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
     const ext = valorPorExtenso(v);
     const dataBR = hora(p.criadoEm);
     const num = numRecibo(p.reciboNumero, p.id);
-    const formaTxt = p.metodo === 'PIX' ? 'Pix' : p.metodo === 'DEPOSITO' ? 'Depósito' : 'em dinheiro';
+    const formaTxt = p.metodo === 'PIX' ? 'Pix' : 'dinheiro';
     const clienteTxt = esc(p.cliente || 'cliente avulso');
     const vendedorTxt = esc(p.vendedor || vendedorAtual?.nome || '');
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo nº ${num} — Recebimento</title>
@@ -238,7 +237,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   </div>
   <p class="valor">R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
   <p class="ext">(${esc(ext)})</p>
-  <p>Recebemos de <b>${clienteTxt}</b> a quantia acima, referente à <b>venda à vista de pronta entrega</b> recebida pelo vendedor <b>${vendedorTxt}</b>.</p>
+  <p>Recebemos de <b>${clienteTxt}</b> a quantia acima, referente à <b>venda à vista de pronta entrega</b> recebida na hora da venda pelo vendedor <b>${vendedorTxt}</b>.</p>
   <div class="ref"><b>Forma:</b> ${esc(formaTxt)}${p.saleId ? `<br><b>Venda:</b> ${esc(String(p.saleId).slice(0, 8).toUpperCase())}` : ''}</div>
 </div>
 <div class="assin"><div>Quem recebeu<br><b>${vendedorTxt}</b></div><div>Quem pagou<br><b>${clienteTxt}</b></div></div>
@@ -282,7 +281,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   </div>
   <p class="valor">R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
   <p class="ext">(${esc(ext)})</p>
-  <p>Recebemos de <b>${quemEntregou}</b> a quantia total acima, referente à <b>ENTREGA DO DINHEIRO DO CAIXA</b> — recebimentos à vista de pronta entrega em Dinheiro e Pix ${esc(periodoTxt)}. Com este fechamento, os contadores do caixa do vendedor ZERAM e o valor passa para o caixa da empresa.</p>
+  <p>Recebemos de <b>${quemEntregou}</b> a quantia total acima, referente à <b>ENTREGA DO DINHEIRO DO CAIXA</b> — vendas à vista de pronta entrega recebidas na hora, em Dinheiro e Pix, ${esc(periodoTxt)}. Com este fechamento, os contadores do caixa do vendedor ZERAM e o valor passa para o caixa da empresa.</p>
   <div class="ref"><b>Formas recebidas:</b> ${esc(formasTxt)}<br><b>Recebimentos à vista:</b> ${Number(f.qtde || 0)}</div>
 </div>
 <div class="assin"><div>Quem entregou<br><b>${quemEntregou}</b></div><div>Quem recebeu<br><b>${recebidoPor}</b></div></div>
@@ -351,27 +350,29 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   // -------------------------------------------------------------------------
   if (carregando) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-500">
-        <RefreshCw className="w-6 h-6 animate-spin" />
-        <p className="text-sm">Carregando caixa...</p>
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 text-center mx-1 mt-4">
+        <i className="fa-solid fa-circle-notch fa-spin text-2xl text-gray-300"></i>
+        <p className="text-[9px] font-black uppercase text-gray-400 mt-3 tracking-widest">Carregando caixa...</p>
       </div>
     );
   }
 
   if (erro) {
     return (
-      <div className="max-w-lg mx-auto mt-10 bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-        <p className="text-red-700 text-sm font-medium">{erro}</p>
-        <button onClick={() => void carregar(false, eVendedor ? undefined : vendedorSel || undefined, true)} className="mt-4 text-sm text-red-700 underline">Tentar novamente</button>
+      <div className="bg-rose-50 border border-rose-100 rounded-2xl p-4 mx-1 mt-4">
+        <p className="text-[9px] font-bold text-rose-600 leading-relaxed uppercase">{erro}</p>
+        <button onClick={() => void carregar(false, eVendedor ? undefined : vendedorSel || undefined, true)} className="mt-2 bg-rose-600 text-white px-4 py-2 rounded-xl text-[9px] font-black uppercase active:scale-95">Tentar de novo</button>
       </div>
     );
   }
 
   // Banner do SQL pendente (tabelas de fechamento/recibo ainda não criadas)
   const bannerSql = !sqlOk ? (
-    <div className="mb-4 bg-amber-50 border border-amber-300 rounded-xl p-4 text-sm text-amber-800">
-      <p className="font-semibold mb-1">Banco pendente de atualização</p>
-      <p>Para FECHAR o caixa e gerar o recibo de entrega, rode o SQL do Bloco 251 no Supabase: <a href="/bloco251-caixa-vendedor.sql" target="_blank" rel="noreferrer" className="underline font-medium">abrir /bloco251-caixa-vendedor.sql</a> e cole no SQL Editor. A leitura do caixa já funciona.</p>
+    <div className="bg-rose-50 border border-rose-100 rounded-2xl p-4 mx-1 mb-3">
+      <p className="text-[9px] font-bold text-rose-600 leading-relaxed uppercase">
+        Banco pendente de atualização — para FECHAR o caixa e gerar o recibo de entrega, rode o SQL do Bloco 252 no Supabase:{' '}
+        <a href="/bloco252-caixa-vendedor.sql" target="_blank" rel="noreferrer" className="underline">abrir /bloco252-caixa-vendedor.sql</a> e cole no SQL Editor. A leitura do caixa já funciona.
+      </p>
     </div>
   ) : null;
 
@@ -381,48 +382,68 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   if (!noCaixa) {
     const totalGeral = vendedores.reduce((a, v) => a + Number(v.abertoTotal || 0), 0);
     return (
-      <div className="p-4 max-w-3xl mx-auto">
+      <div className="pt-4 pb-8">
         {bannerSql}
-        <div className="mb-1 flex items-center justify-between gap-3">
+        <div className="px-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-800">Caixa dos Vendedores</h2>
-            <p className="text-xs text-slate-500">À vista da pronta entrega (dinheiro e pix) desde o último fechamento · toque no vendedor para abrir o caixa</p>
+            <h2 className="text-2xl font-black text-gray-800 tracking-tight">Caixa dos Vendedores</h2>
+            <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">
+              Somente pronta entrega · à vista recebido na hora · dinheiro e pix
+            </p>
+            <p className="text-[8px] text-gray-300 font-bold uppercase mt-0.5">
+              desde o último fechamento · toque no vendedor para abrir o caixa
+            </p>
           </div>
-          <button onClick={() => void carregar(true, undefined, true)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500" title="Atualizar">
-            <RefreshCw className="w-4 h-4" />
+          <button onClick={() => void carregar(true, undefined, true)} className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center active:scale-90 shrink-0">
+            <i className="fa-solid fa-rotate-right text-gray-500 text-sm"></i>
           </button>
         </div>
-        <p className="text-xs text-slate-500 mb-4">Total aberto de todos os vendedores: <b className="text-slate-700">{fmt(totalGeral)}</b></p>
+
+        {/* Total aberto de todos os vendedores */}
+        <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-md mx-1 mt-3">
+          <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Total aberto de todos os vendedores</p>
+          <p className="text-4xl font-black text-gray-800 mt-1 tabular-nums leading-tight">{fmt(totalGeral)}</p>
+          <p className="text-[8px] font-bold text-gray-400 uppercase mt-1.5">dinheiro + pix · {vendedores.reduce((a, v) => a + Number(v.qtdeAberta || 0), 0)} recebimento(s) em aberto</p>
+        </div>
 
         {vendedores.length === 0 ? (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
-            Nenhum vendedor cadastrado.
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 text-center mx-1 mt-3">
+            <i className="fa-solid fa-user-slash text-2xl text-gray-300"></i>
+            <p className="text-[9px] font-black uppercase text-gray-400 mt-3 tracking-widest">Nenhum vendedor cadastrado</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-1 mt-3">
             {vendedores.map((v) => (
               <button
                 key={v.id}
                 onClick={() => setVendedorSel(v.id)}
-                className="text-left bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-400 hover:shadow-sm transition active:scale-[0.99]"
+                className="text-left bg-white rounded-3xl p-5 border border-gray-100 shadow-md active:scale-[0.98] transition-transform"
               >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-bold text-slate-800 text-sm truncate">{v.nome}</span>
-                  {v.rota ? <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 rounded px-1.5 py-0.5">ROTA {v.rota}</span> : null}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-gray-800 uppercase truncate">{v.nome}</span>
+                  {v.rota ? <span className="text-[8px] font-black bg-gray-100 text-gray-500 rounded-lg px-2 py-1 uppercase shrink-0">Rota {v.rota}</span> : null}
                 </div>
-                <div className="flex items-center gap-3 text-xs mb-2">
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-medium"><Banknote className="w-3.5 h-3.5" /> {fmt(v.abertoDinheiro)}</span>
-                  <span className="inline-flex items-center gap-1 text-violet-700 font-medium"><Smartphone className="w-3.5 h-3.5" /> {fmt(v.abertoPix)}</span>
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <div className="bg-emerald-50 rounded-2xl p-3 text-center">
+                    <p className="text-[8px] font-black text-emerald-500 uppercase"><i className="fa-solid fa-money-bill-wave mr-1"></i>Dinheiro</p>
+                    <p className="text-base font-black text-emerald-600 mt-0.5 tabular-nums">{fmt(v.abertoDinheiro)}</p>
+                  </div>
+                  <div className="bg-violet-50 rounded-2xl p-3 text-center">
+                    <p className="text-[8px] font-black text-violet-500 uppercase"><i className="fa-solid fa-mobile-screen mr-1"></i>Pix</p>
+                    <p className="text-base font-black text-violet-600 mt-0.5 tabular-nums">{fmt(v.abertoPix)}</p>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500">{v.qtdeAberta} recebimento(s) em aberto</span>
-                  <span className="font-bold text-slate-800">{fmt(v.abertoTotal)}</span>
+                <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-100">
+                  <span className="text-[8px] font-bold text-gray-400 uppercase">{v.qtdeAberta} recebimento(s) em aberto</span>
+                  <span className="text-sm font-black text-gray-800 tabular-nums">{fmt(v.abertoTotal)}</span>
                 </div>
               </button>
             ))}
           </div>
         )}
-        <p className="text-[11px] text-slate-400 mt-4 text-center">Venda a prazo e pré-venda não entram neste caixa (o dinheiro da pré-venda é conferido no fechamento da pré-venda).</p>
+        <p className="text-[8px] font-bold text-gray-300 uppercase text-center mt-4 px-4 leading-relaxed">
+          Regra do caixa: apenas vendas à vista de PRONTA ENTREGA recebidas na hora (dinheiro e pix). Venda a prazo, pré-venda e depósito não entram — o dinheiro da pré-venda é conferido no fechamento da pré-venda.
+        </p>
       </div>
     );
   }
@@ -432,102 +453,103 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   // ===========================================================================
   const qtdeDinheiro = pagamentos.filter((p) => p.metodo === 'DINHEIRO').length;
   const qtdePix = pagamentos.filter((p) => p.metodo === 'PIX').length;
-  const qtdeDeposito = pagamentos.filter((p) => p.metodo === 'DEPOSITO').length;
 
   return (
-    <div className="p-4 max-w-3xl mx-auto">
+    <div className="pt-4 pb-8">
       {bannerSql}
 
       {/* Cabeçalho: nome do vendedor + voltar (gestor) + atualizar */}
-      <div className="flex items-center justify-between gap-3 mb-4">
+      <div className="px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           {eGestor && (
-            <button onClick={() => { setVendedorSel(''); setVendedorAtual(null); }} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0" title="Voltar para os vendedores">
-              <ArrowLeft className="w-4 h-4" />
+            <button onClick={() => { setVendedorSel(''); setVendedorAtual(null); }} className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center active:scale-90 shrink-0" title="Voltar para os vendedores">
+              <i className="fa-solid fa-arrow-left text-gray-500 text-sm"></i>
             </button>
           )}
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-slate-800 truncate">Caixa — {vendedorAtual?.nome || ''}</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-2xl font-black text-gray-800 tracking-tight truncate">Caixa — {vendedorAtual?.nome || ''}</h2>
+            <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">
               Período: {desde ? `desde ${hora(desde)}` : 'primeiro lançamento'}
-              {atualizadoEm ? ` · atualizado ${hora(atualizadoEm.toISOString())}` : ''}
+            </p>
+            <p className="text-[8px] text-gray-300 font-bold uppercase mt-0.5">
+              apenas pronta entrega · dinheiro e pix recebidos na hora
             </p>
           </div>
         </div>
-        <button onClick={() => void carregar(true, eVendedor ? undefined : vendedorSel || undefined, true)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0" title="Atualizar">
-          <RefreshCw className="w-4 h-4" />
-        </button>
+        <div className="shrink-0 flex flex-col items-center gap-1">
+          <button onClick={() => void carregar(true, eVendedor ? undefined : vendedorSel || undefined, true)} className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center active:scale-90">
+            <i className="fa-solid fa-rotate-right text-gray-500 text-sm"></i>
+          </button>
+          {atualizadoEm ? <span className="text-[7px] font-bold text-gray-300 uppercase">{hora(atualizadoEm.toISOString())}</span> : null}
+        </div>
       </div>
 
-      {/* Resumo: DINHEIRO | PIX | (+ Depósito) e TOTAL A ENTREGAR */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-          <p className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide mb-1">Dinheiro</p>
-          <p className="text-xl font-bold text-emerald-800">{fmt(totais.dinheiro)}</p>
-          <p className="text-[11px] text-emerald-600 mt-1">{qtdeDinheiro} recebimento(s)</p>
-        </div>
-        <div className="bg-violet-50 border border-violet-200 rounded-xl p-4">
-          <p className="text-[11px] font-semibold text-violet-700 uppercase tracking-wide mb-1">Pix</p>
-          <p className="text-xl font-bold text-violet-800">{fmt(totais.pix)}</p>
-          <p className="text-[11px] text-violet-600 mt-1">{qtdePix} recebimento(s)</p>
-        </div>
-        {totais.deposito > 0 && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-            <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wide mb-1">Depósito</p>
-            <p className="text-xl font-bold text-slate-800">{fmt(totais.deposito)}</p>
-            <p className="text-[11px] text-slate-500 mt-1">{qtdeDeposito} recebimento(s)</p>
+      {/* Resumo: DINHEIRO | PIX | TOTAL A ENTREGAR */}
+      <div className="px-1 mt-3">
+        <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-md">
+          <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Total a entregar (dinheiro + pix)</p>
+          <p className="text-4xl font-black text-gray-800 mt-1 tabular-nums leading-tight">{fmt(totais.total)}</p>
+          <p className="text-[8px] font-bold text-gray-400 uppercase mt-1.5">{pagamentos.length} recebimento(s) desde o último fechamento</p>
+          <div className="grid grid-cols-2 gap-2 mt-4">
+            <div className="bg-emerald-50 rounded-2xl p-3 text-center">
+              <p className="text-[8px] font-black text-emerald-500 uppercase"><i className="fa-solid fa-money-bill-wave mr-1"></i>Dinheiro</p>
+              <p className="text-base font-black text-emerald-600 mt-0.5 tabular-nums">{fmt(totais.dinheiro)}</p>
+              <p className="text-[7px] font-bold text-emerald-500/80 uppercase mt-0.5">{qtdeDinheiro} recebimento(s)</p>
+            </div>
+            <div className="bg-violet-50 rounded-2xl p-3 text-center">
+              <p className="text-[8px] font-black text-violet-500 uppercase"><i className="fa-solid fa-mobile-screen mr-1"></i>Pix</p>
+              <p className="text-base font-black text-violet-600 mt-0.5 tabular-nums">{fmt(totais.pix)}</p>
+              <p className="text-[7px] font-bold text-violet-500/80 uppercase mt-0.5">{qtdePix} recebimento(s)</p>
+            </div>
           </div>
-        )}
-        <div className="bg-slate-800 rounded-xl p-4 col-span-2 sm:col-span-1">
-          <p className="text-[11px] font-semibold text-slate-300 uppercase tracking-wide mb-1">Total a entregar</p>
-          <p className="text-xl font-bold text-white">{fmt(totais.total)}</p>
-          <p className="text-[11px] text-slate-300 mt-1">{pagamentos.length} lançamento(s)</p>
         </div>
       </div>
 
       {/* FECHAR CAIXA (só admin) */}
       {perfil === 'ADMIN' && (
-        <button
-          onClick={() => setModalFechar(true)}
-          disabled={totais.total <= 0}
-          className="w-full mb-6 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800 text-white font-semibold py-3 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-900 transition"
-        >
-          <Lock className="w-4 h-4" />
-          {totais.total > 0 ? `Fechar caixa e gerar recibo (${fmt(totais.total)})` : 'Caixa zerado — nada a fechar'}
-        </button>
+        <div className="px-4 mt-3">
+          <button
+            onClick={() => setModalFechar(true)}
+            disabled={totais.total <= 0}
+            className={`w-full inline-flex items-center justify-center gap-2 font-black py-4 rounded-2xl uppercase text-[10px] tracking-widest transition-all ${totais.total > 0 ? 'bg-gray-900 text-white shadow-lg active:scale-95' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}
+          >
+            <i className="fa-solid fa-lock"></i>
+            {totais.total > 0 ? `Fechar caixa e gerar recibo · ${fmt(totais.total)}` : 'Caixa zerado — nada a fechar'}
+          </button>
+        </div>
       )}
 
       {/* Lista das entradas do período */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden mb-6">
-        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-700">Entradas do período</h3>
-          <span className="text-[11px] text-slate-400">toque na linha para o recibo</span>
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden mx-1 mt-4">
+        <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
+          <p className="text-[9px] font-black text-gray-700 uppercase"><i className="fa-solid fa-list mr-1.5 text-gray-400"></i>Entradas à vista — dinheiro e pix</p>
+          <span className="text-[8px] font-bold text-gray-300 uppercase">toque na linha = recibo</span>
         </div>
         {pagamentos.length === 0 ? (
           <div className="p-8 text-center">
-            <Receipt className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm text-slate-500">Nenhuma entrada no período — caixa zerado.</p>
-            <p className="text-[11px] text-slate-400 mt-1">Vendas à vista de pronta entrega pagas em dinheiro ou pix entram aqui automaticamente.</p>
+            <i className="fa-solid fa-box-open text-2xl text-gray-300"></i>
+            <p className="text-[9px] font-black uppercase text-gray-400 mt-3 tracking-widest">Nenhuma entrada no período — caixa zerado</p>
+            <p className="text-[8px] font-bold text-gray-300 uppercase mt-1">vendas à vista de pronta entrega em dinheiro ou pix entram aqui automaticamente</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+          <ul className="divide-y divide-gray-100 max-h-96 overflow-y-auto">
             {pagamentos.map((p) => {
-              const m = METODO[String(p.metodo || '').toUpperCase()] || { txt: p.metodo, cls: 'bg-slate-400 text-white' };
+              const m = METODO[String(p.metodo || '').toUpperCase()] || { txt: p.metodo, cls: 'bg-gray-400 text-white' };
               return (
-                <li key={p.id} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                <li key={p.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50">
                   <button onClick={() => abrirReciboLancamento(p)} className="flex-1 min-w-0 text-left">
                     <div className="flex items-center gap-2">
-                      <span className={`text-[10px] font-bold rounded px-1.5 py-0.5 ${m.cls}`}>{m.txt}</span>
-                      <span className="text-sm font-semibold text-slate-800 truncate">{p.cliente || 'Cliente avulso'}</span>
+                      <span className={`text-[8px] font-black rounded-lg px-2 py-1 uppercase ${m.cls}`}>{m.txt}</span>
+                      {p.cliente && <span className="text-[9px] font-black text-gray-700 uppercase break-words">{p.cliente}</span>}
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[8px] text-gray-400 font-semibold mt-0.5 break-words">
                       {hora(p.criadoEm)} · recibo nº {numRecibo(p.reciboNumero, p.id)}
                     </p>
                   </button>
-                  <span className="text-sm font-bold text-slate-800 whitespace-nowrap">{fmt(p.valor)}</span>
+                  <span className="text-sm font-black text-gray-800 whitespace-nowrap tabular-nums">{fmt(p.valor)}</span>
                   {eGestor && (
-                    <button onClick={() => setExcluirAlvo(p)} className="p-1.5 rounded-lg hover:bg-red-50 text-slate-300 hover:text-red-500 shrink-0" title="Excluir lançamento (correção)">
-                      <Trash2 className="w-4 h-4" />
+                    <button onClick={() => setExcluirAlvo(p)} className="w-8 h-8 bg-gray-50 rounded-xl flex items-center justify-center active:scale-90 shrink-0" title="Excluir lançamento (correção)">
+                      <i className="fa-solid fa-trash-can text-gray-300 text-xs"></i>
                     </button>
                   )}
                 </li>
@@ -538,22 +560,23 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
       </div>
 
       {/* Histórico de fechamentos (recibo reimprimível) */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100">
-          <h3 className="text-sm font-bold text-slate-700">Fechamentos anteriores</h3>
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden mx-1 mt-4">
+        <div className="px-5 py-3 border-b border-gray-100">
+          <p className="text-[9px] font-black text-gray-700 uppercase"><i className="fa-solid fa-clock-rotate-left mr-1.5 text-gray-400"></i>Fechamentos anteriores</p>
         </div>
         {historico.length === 0 ? (
-          <p className="p-6 text-center text-sm text-slate-400">Nenhum fechamento ainda.</p>
+          <p className="p-6 text-center text-[9px] font-black uppercase text-gray-300 tracking-widest">Nenhum fechamento ainda</p>
         ) : (
-          <ul className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+          <ul className="divide-y divide-gray-100 max-h-80 overflow-y-auto">
             {historico.map((f) => (
               <li key={f.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-800">
-                    Recibo nº {numRecibo(f.reciboNumero, f.id)} · {fmt(f.totais?.total || 0)}
+                  <p className="text-[10px] font-black text-gray-800 uppercase">
+                    Recibo nº {numRecibo(f.reciboNumero, f.id)} · <span className="tabular-nums">{fmt(f.totais?.total || 0)}</span>
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[8px] text-gray-400 font-bold uppercase mt-0.5 break-words">
                     {hora(f.fechadoEm)} · {f.qtdePagamentos} recebimento(s) · fechado por {f.fechadoPorNome || 'admin'}
+                    {Number(f.totais?.deposito || 0) > 0 ? ` · incluía depósito ${fmt(Number(f.totais?.deposito || 0))}` : ''}
                   </p>
                 </div>
                 <button onClick={() => abrirReciboEntrega({
@@ -568,8 +591,8 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
                   qtde: f.qtdePagamentos,
                   fechadoPorNome: f.fechadoPorNome,
                   vendedorNome: f.vendedorNome || vendedorAtual?.nome,
-                })} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0" title="Reimprimir recibo de entrega">
-                  <Printer className="w-4 h-4" />
+                })} className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center active:scale-90 shrink-0" title="Reimprimir recibo de entrega">
+                  <i className="fa-solid fa-print text-gray-500 text-sm"></i>
                 </button>
               </li>
             ))}
@@ -579,25 +602,35 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
 
       {/* Modal FECHAR (admin) */}
       {modalFechar && vendedorAtual && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6">
-            <h3 className="text-base font-bold text-slate-800 mb-1">Fechar caixa de {vendedorAtual.nome}?</h3>
-            <p className="text-xs text-slate-500 mb-4">O dinheiro à vista do período é ENTREGADO ao caixa da empresa, os contadores ZERAM e o RECIBO DE ENTREGA abre sozinho.</p>
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4 text-sm">
-              <div className="flex justify-between py-0.5"><span className="text-slate-500">Dinheiro</span><b className="text-emerald-700">{fmt(totais.dinheiro)}</b></div>
-              <div className="flex justify-between py-0.5"><span className="text-slate-500">Pix</span><b className="text-violet-700">{fmt(totais.pix)}</b></div>
-              {totais.deposito > 0 && <div className="flex justify-between py-0.5"><span className="text-slate-500">Depósito</span><b className="text-slate-700">{fmt(totais.deposito)}</b></div>}
-              <div className="flex justify-between pt-2 mt-2 border-t border-slate-200"><span className="font-semibold text-slate-700">Total a entregar</span><b className="text-slate-900">{fmt(totais.total)}</b></div>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-3">
+          <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl">
+            <h3 className="text-lg font-black text-gray-800 tracking-tight">Fechar caixa de {vendedorAtual.nome}?</h3>
+            <p className="text-[9px] font-bold text-gray-400 uppercase mt-1 leading-relaxed">
+              O dinheiro à vista do período é ENTREGADO ao caixa da empresa, os contadores ZERAM e o RECIBO DE ENTREGA abre sozinho.
+            </p>
+            <div className="bg-gray-50 rounded-2xl p-4 mt-4 text-sm">
+              <div className="flex justify-between py-1">
+                <span className="text-[9px] font-black text-emerald-500 uppercase"><i className="fa-solid fa-money-bill-wave mr-1"></i>Dinheiro</span>
+                <b className="text-sm font-black text-emerald-600 tabular-nums">{fmt(totais.dinheiro)}</b>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-[9px] font-black text-violet-500 uppercase"><i className="fa-solid fa-mobile-screen mr-1"></i>Pix</span>
+                <b className="text-sm font-black text-violet-600 tabular-nums">{fmt(totais.pix)}</b>
+              </div>
+              <div className="flex justify-between pt-2 mt-2 border-t border-gray-200">
+                <span className="text-[9px] font-black text-gray-700 uppercase">Total a entregar</span>
+                <b className="text-base font-black text-gray-900 tabular-nums">{fmt(totais.total)}</b>
+              </div>
             </div>
             <input
               value={obs}
               onChange={(e) => setObs(e.target.value)}
               placeholder="Observação (opcional)"
-              className="w-full mb-4 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
+              className="w-full mt-3 rounded-2xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-300"
             />
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => { setModalFechar(false); setObs(''); }} className="px-4 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-100">Cancelar</button>
-              <button onClick={fecharCaixa} disabled={fechando} className="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-800 text-white hover:bg-slate-900 disabled:opacity-50">
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => { setModalFechar(false); setObs(''); }} disabled={fechando} className="flex-1 bg-gray-100 text-gray-500 font-black py-3.5 rounded-2xl uppercase text-[10px] tracking-widest active:scale-95">Não, voltar</button>
+              <button onClick={fecharCaixa} disabled={fechando} className="flex-1 bg-gray-900 text-white font-black py-3.5 rounded-2xl uppercase text-[10px] tracking-widest shadow-lg active:scale-95">
                 {fechando ? 'Fechando...' : 'Fechar e gerar recibo'}
               </button>
             </div>

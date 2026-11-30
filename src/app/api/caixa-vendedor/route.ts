@@ -1,65 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest, isAdminSession } from '@/lib/session';
-import { registrarPagamentoCaixa, type CaixaMetodo } from '@/lib/caixaLedger';
 // BLOCO 248: cache leve + Cache-Control max-age (BLOCO 249) para o polling não queimar o plano free
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
 
 /**
- * BLOCO 246 — CAIXA POR VENDEDOR (pedido do dono, 29/11/2026):
- *   "imagina que os vendedores trabalham recebendo dinheiro na rua a vista!
- *    quero um caixa para cada vendedor igual ao caixa do deivid, por periodo
- *    ele é fechado e zerado pelo admin! deve aparecer pagamentos a vista,
- *    dinheiro e pix. assim como um possivel venda a prazo recebida. com recibo!"
+ * BLOCO 251 — CAIXA POR VENDEDOR SIMPLES (regra final do dono, 29/11/2026):
+ *   "eu quero um caixa simples fechado de periodo a periodo pelo admin,
+ *    onde ele tera o filtro de vendedores e clicando em cima do vendedor
+ *    vera seu caixa em dinheiro e pix, quando o admin fechar o caixa gera
+ *    um recibo e assim o caixa zera! VENDA A PRAZO NAO ENTRAM nesse sistema!
+ *    APENAS VENDAS A VISTA FEITA NA PRONTA ENTREGA porque vendas na
+ *    pre-venda fecha caixa na pre-venda!"
  *
- * Mesma arquitetura do caixa do Deivid (/api/caixa — blocos 118/165/167/232/
- * 233/234), agora POR vendedor:
- *   - LEDGER: caixa_pagamentos (linhas do vendedor via vendedor_id OU nome —
- *     à prova de renome). Fonte principal: TRIGGER SQL trg_caixa_vendedor_sales
- *     (SQL 246) que grava à vista PAGO (Dinheiro/Pix/Depósito) + Boleto a
- *     prazo. Este módulo ainda roda um BACKFILL idempotente de 90 dias no GET
- *     e no FECHAR — rede de segurança caso a trigger não tenha rodado (a lição
- *     do caixa do Deivid: sem SQL rodado, a tela mostrava R$ 0 pra sempre).
- *   - À VISTA (dinheiro na mão + pix conferido na conta) trava no FECHAMENTO;
- *     os BOLETOS a prazo PENDENTES sobrevivem ao fechamento e só "zeram"
- *     quando o pagamento a prazo ocorrer (pago_em — trigger SQL 167/244).
- *   - FECHAR é EXCLUSIVO do ADMIN: snapshot em caixa_fechamentos_vendedor com
- *     RECIBO DE ENTREGA numerado (SQL 246) — abre sozinho no fechamento e é
- *     reimpressível pelo histórico (mesma via).
- *   - RECIBO INDIVIDUAL de cada recebimento na rua: coluna recibo_numero do
- *     ledger (SQL 246) — o front imprime pela linha.
- *   - REPASSE: pagamento do admin AO vendedor com recibo numerado
- *     (caixa_repasses_vendedor — mesmo padrão do 232 do Deivid).
- *   - RECEBIMENTO MANUAL: o vendedor/admin lança o que recebeu na rua
- *     (venda à vista avulsa ou parcela de venda a prazo recebida em
- *     Dinheiro/Pix) — entra no caixa à vista e trava no fechamento.
+ * REGRAS 251 (substituem o 246):
+ *   - O caixa por vendedor mostra SOMENTE recebimentos À VISTA (Dinheiro/Pix/
+ *     Depósito) PAGO de vendas de PRONTA ENTREGA (tipo_venda <> 'PRE_VENDA').
+ *   - VENDA A PRAZO (boleto) NÃO entra — nem pendente, nem recebida.
+ *   - À vista da PRÉ-VENDA NÃO entra (fecha caixa na pré-venda).
+ *   - FECHAR é exclusivo do ADMIN: snapshot em caixa_fechamentos_vendedor com
+ *     RECIBO DE ENTREGA numerado, trava o à vista do vendedor e ZERA o
+ *     período (novo período começa vazio).
+ *   - RECIBO INDIVIDUAL de cada recebimento: recibo_numero do ledger (SQL 251),
+ *     clicável na lista — reimpressão é sempre a MESMA via.
  *
- * GET  /api/caixa-vendedor?vendedorId=   [ADMIN | SECRETARIO | VENDEDOR]
- *   ADMIN/SECRETARIO: vendedorId opcional (ausente = primeiro da lista).
- *   VENDEDOR: SEMPRE o próprio caixa (session.sub, ignora query).
- *   Devolve { ok, vendedor, vendedores[], sql246Ok, repassesSqlOk,
- *     aberto: { desde, pagamentos[], totais{dinheiro,pix,deposito,total} },
- *     resumo: { vista, prazo, totalGerado, recebidoNoCaixa },
- *     historico: [fechamentos com reciboNumero], repasses[] }
+ * Fonte dos dados:
+ *   - TRIGGER SQL trg_caixa_vendedor_sales v2 (SQL 251) grava o à vista PAGO
+ *     pronta entrega de TODOS os vendedores (idempotente por
+ *     sale_id+metodo+valor — coexiste com a trigger do Deivid/244).
+ *   - BACKFILL idempotente de 90 dias no GET e no FECHAR — rede de segurança
+ *     caso a trigger não tenha rodado (a lição do caixa do Deivid: sem SQL
+ *     rodado, a tela mostrava R$ 0 pra sempre).
+ *   - POST mantém só FECHAR e EXCLUIR (correção do ledger pelo admin) —
+ *     lançamento manual e repasse saíram junto com a tela simples (251).
  *
- * POST /api/caixa-vendedor               body { acao: ... }
- *   REGISTRAR [ADMIN | SECRETARIO | VENDEDOR — vendedor só o próprio]:
- *     { vendedorId?, tipo 'AVISTA'|'PRAZO'|'AJUSTE', metodo 'DINHEIRO'|'PIX'|'DEPOSITO',
- *       valor, cliente?, detalhe?, saleId?, comprovante? }
- *   FECHAR    [ADMIN]: { vendedorId, observacao? } — trava o à vista DO
- *     vendedor, zera os contadores (novo período) e devolve o recibo de entrega.
- *   EXCLUIR   [ADMIN | SECRETARIO]: { id } — apaga linha ABERTA errada (124).
- *   REPASSE   [ADMIN]: { vendedorId, valor, forma 'DINHEIRO'|'PIX', observacao? }
- *
- * SQL: sql/bloco246_caixa_vendedor.sql (idempotente).
+ * SQL pendente (251): banner amigável apontando /bloco251-caixa-vendedor.sql.
  */
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIAS_BACKFILL = 90;
 
-// Colunas novas do BLOCO 246 podem ainda não existir (SQL pendente) — o mesmo
-// padrão do /api/caixa: cache por instância + fallback automático no 42703.
+// Colunas novas do BLOCO 246/251 podem ainda não existir (SQL pendente) — o
+// mesmo padrão do /api/caixa: cache por instância + fallback automático no 42703.
 let reciboIndOkCache: boolean | null = null;
 let vendedorIdOkCache: boolean | null = null;
 
@@ -71,11 +54,10 @@ function erroColunaFaltando(e: any): boolean {
 function sqlFaltando(e: any): boolean {
   const msg = String(e?.message || '');
   const code = String(e?.code || '');
-  return code === '42P01' || code === 'PGRST205' || /caixa_pagamentos|caixa_fechamentos_vendedor|caixa_repasses_vendedor|does not exist|schema cache/i.test(msg);
+  return code === '42P01' || code === 'PGRST205' || /caixa_pagamentos|caixa_fechamentos_vendedor|does not exist|schema cache/i.test(msg);
 }
 
-/** Filtro do vendedor: casamento por ID OU nome (à prova de renome — o mesmo
- *  padrão das triggers do caixa). Um único .or por query (PostgREST). */
+/** Filtro do vendedor: casamento por ID OU nome (à prova de renome). */
 function filtroVendedor(vid: string, nome: string): string {
   const nomeEsc = String(nome || '').replace(/['"\\()]/g, '');
   return `vendedor_id.eq.${vid},vendedor.eq.${nomeEsc}`;
@@ -114,40 +96,46 @@ async function resolverVendedorAlvo(
   return { ok: true, id: String(u.id), nome: String(u.nome || ''), rota: u.rota || null };
 }
 
-function coalesceNum(a: any, b: any): number {
-  const na = Number(a || 0);
-  return na !== 0 ? na : Number(b || 0);
+async function carregarVendedores(supabase: any): Promise<any[]> {
+  const { data: vs } = await supabase
+    .from('app_users')
+    .select('id, nome, rota')
+    .eq('perfil', 'VENDEDOR')
+    .eq('ativo', true)
+    .order('nome', { ascending: true });
+  return (vs || []).map((v: any) => ({ id: String(v.id), nome: String(v.nome || ''), rota: v.rota || null }));
 }
 
 // ---------------------------------------------------------------------------
-// BACKFILL idempotente (rede de segurança — a lição do caixa do Deivid, que
-// ficou R$ 0 porque a trigger nunca rodou): garante que TODO à vista PAGO e
-// TODO boleto a prazo dos últimos 90 dias do vendedor estejam no ledger.
-// Regra de duplicidade idêntica à trigger (sale_id + metodo + valor).
+// BACKFILL idempotente (REGRAS 251): garante que TODO à vista PAGO de PRONTA
+// ENTREGA dos últimos 90 dias do vendedor esteja no ledger. Sem a prazo,
+// sem pré-venda. Regra de duplicidade idêntica à trigger (sale_id + metodo +
+// valor).
 // ---------------------------------------------------------------------------
 async function backfillVendedor(supabase: any, vid: string, nome: string): Promise<void> {
   try {
     const desde90 = new Date(Date.now() - DIAS_BACKFILL * 24 * 3600 * 1000).toISOString();
 
-    // 1) Vendas do vendedor na janela (à vista PAGO ou A_PRAZO)
     const { data: sales, error: sErr } = await supabase
       .from('sales')
-      .select('id, data_venda, client_id, valor_total, valor_pago, metodo_pagamento, status_pagamento, data_vencimento')
+      .select('id, data_venda, client_id, valor_total, valor_pago, metodo_pagamento, status_pagamento, tipo_venda')
       .eq('vendedor_id', vid)
       .gte('data_venda', desde90)
       .order('data_venda', { ascending: false })
       .limit(400);
     if (sErr || !sales || sales.length === 0) return;
 
+    // BLOCO 251: só à vista PAGO de pronta entrega (A_PRAZO e PRE_VENDA fora).
     const util = (sales as any[]).filter((s) => {
       const m = String(s.metodo_pagamento || '').toUpperCase();
       const st = String(s.status_pagamento || '').toUpperCase();
-      if (m === 'A_PRAZO') return true;
+      const tv = String(s.tipo_venda || 'PRONTA').toUpperCase();
+      if (tv === 'PRE_VENDA') return false;
       return ['DINHEIRO', 'PIX', 'DEPOSITO'].includes(m) && st === 'PAGO';
     });
     if (util.length === 0) return;
 
-    // 2) O que JÁ está no ledger do vendedor (janela igual) — idempotência
+    // O que JÁ está no ledger do vendedor (janela igual) — idempotência
     const { data: jaNoLedger } = await supabase
       .from('caixa_pagamentos')
       .select('sale_id, metodo, valor')
@@ -158,7 +146,7 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
       (jaNoLedger || []).map((l: any) => `${l.sale_id}|${String(l.metodo || '').toUpperCase()}|${Number(l.valor || 0).toFixed(2)}`)
     );
 
-    // 3) Nomes dos clientes (1 query só)
+    // Nomes dos clientes (1 query só)
     const clientIds = Array.from(new Set(util.map((s) => String(s.client_id || '')).filter(Boolean)));
     const nomes = new Map<string, string>();
     if (clientIds.length > 0) {
@@ -169,14 +157,13 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
       for (const c of cl || []) nomes.set(String(c.id), String(c.nome_fantasia || ''));
     }
 
-    // 4) Faltantes -> insere em lote
     const faltantes = util
       .map((s) => {
-        const m = String(s.metodo_pagamento || '').toUpperCase();
-        const metodo = m === 'A_PRAZO' ? 'BOLETO' : m;
-        const valor = round2(m === 'A_PRAZO' ? Number(s.valor_total || 0) : Number(coalesceNum(s.valor_pago, s.valor_total)));
+        const metodo = String(s.metodo_pagamento || '').toUpperCase();
+        const valor = round2(Number(Number(s.valor_pago) !== 0 ? s.valor_pago : s.valor_total || 0));
         return { s, metodo, valor };
       })
+      // duplicidade idêntica à trigger (sale_id|metodo|valor):
       .filter(({ s, metodo, valor }) => valor > 0 && !chaves.has(`${s.id}|${metodo}|${valor.toFixed(2)}`))
       .map(({ s, metodo, valor }) => ({
         criado_em: s.data_venda,
@@ -187,11 +174,8 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
         cliente: nomes.get(String(s.client_id || '')) || null,
         vendedor: nome,
         vendedor_id: vid,
-        detalhe:
-          metodo === 'BOLETO'
-            ? 'Boleto gerado na venda (a prazo) — backfill 246'
-            : `Venda à vista ${metodo.toLowerCase()} recebida na rua — backfill 246`,
-        usuario_nome: 'BACKFILL bloco 246',
+        detalhe: `Venda à vista ${metodo.toLowerCase()} recebida na pronta entrega — backfill 251`,
+        usuario_nome: 'BACKFILL bloco 251',
       }));
     if (faltantes.length > 0) {
       await supabase.from('caixa_pagamentos').insert(faltantes);
@@ -199,6 +183,62 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
   } catch {
     // best-effort: nunca quebra o GET/FECHAR por causa do backfill
   }
+}
+
+// ---------------------------------------------------------------------------
+// VISÃO LISTA (?visao=lista, gestor): totais ABERTOS por vendedor em 1 query
+// leve no ledger (4 colunas) — alimenta os cards do filtro de vendedores.
+// ---------------------------------------------------------------------------
+async function visaoLista(supabase: any): Promise<any> {
+  const vendedores = await carregarVendedores(supabase);
+
+  const q = (porId: boolean) =>
+    supabase
+      .from('caixa_pagamentos')
+      .select(porId ? 'vendedor_id, vendedor, metodo, valor' : 'vendedor, metodo, valor')
+      .is('fechamento_id', null)
+      .in('metodo', ['DINHEIRO', 'PIX', 'DEPOSITO'])
+      .limit(5000);
+  let { data: linhas, error: lErr } = await q(vendedorIdOkCache !== false);
+  if (lErr && erroColunaFaltando(lErr) && vendedorIdOkCache !== false) {
+    vendedorIdOkCache = false;
+    ({ data: linhas, error: lErr } = await q(false));
+  }
+  // Tabela pode nem existir ainda (SQL 118 pendente) — devolve zeros.
+  const idPorNome = new Map(vendedores.map((v: any) => [String(v.nome || '').trim().toLowerCase(), String(v.id)]));
+  const acc = new Map<string, { dinheiro: number; pix: number; deposito: number; qtde: number }>();
+  for (const l of linhas || []) {
+    let vid = (l as any).vendedor_id ? String((l as any).vendedor_id) : '';
+    if (!vid && l.vendedor) {
+      vid = idPorNome.get(String(l.vendedor).trim().toLowerCase()) || '';
+      if (!vid) continue; // linha sem vendedor ativo conhecido — não exibe
+    } else if (!vid) {
+      continue;
+    }
+    const a = acc.get(vid) || { dinheiro: 0, pix: 0, deposito: 0, qtde: 0 };
+    const v = Number(l.valor || 0);
+    const m = String(l.metodo || '').toUpperCase();
+    if (m === 'DINHEIRO') a.dinheiro += v;
+    else if (m === 'PIX') a.pix += v;
+    else a.deposito += v;
+    a.qtde += 1;
+    acc.set(vid, a);
+  }
+  const lista = vendedores.map((v: any) => {
+    const a = acc.get(String(v.id)) || { dinheiro: 0, pix: 0, deposito: 0, qtde: 0 };
+    const dinheiro = round2(a.dinheiro);
+    const pix = round2(a.pix);
+    const deposito = round2(a.deposito);
+    return {
+      ...v,
+      abertoDinheiro: dinheiro,
+      abertoPix: pix,
+      abertoDeposito: deposito,
+      abertoTotal: round2(dinheiro + pix + deposito),
+      qtdeAberta: a.qtde,
+    };
+  });
+  return lista;
 }
 
 export async function GET(req: NextRequest) {
@@ -216,44 +256,36 @@ export async function GET(req: NextRequest) {
   const supabase = getServiceClient();
   try {
     const url = new URL(req.url);
+    const visao = String(url.searchParams.get('visao') || '').toLowerCase();
 
-    // SQL 246 pendente? A tela continua funcionando (ledger + backfill), só
-    // FECHAR/REPASSE/recibos numerados precisam das tabelas novas.
+    // SQL 246/251 pendente? A tela continua funcionando (ledger + backfill),
+    // só FECHAR/recibo de entrega numerado precisa da tabela nova.
     const probeFec = await supabase.from('caixa_fechamentos_vendedor').select('id').limit(1);
-    const sql246Ok = !probeFec.error;
-    const probeRep = await supabase.from('caixa_repasses_vendedor').select('id').limit(1);
-    const repassesSqlOk = !probeRep.error;
+    const sqlOk = !probeFec.error;
 
-    // BLOCO 248: cache leve 45 s + max-age no browser (BLOCO 249) — mesmo escudo do /api/caixa
-    // contra o polling de 20 s (log ingestion + egress do plano free).
-    const ck = chaveCache('cxv', session.sub, url.searchParams.get('vendedorId') || '');
+    // BLOCO 248/249: cache leve 45 s + max-age no browser — mesmo escudo do
+    // /api/caixa contra o polling de 60 s (log ingestion + egress do free).
+    const ck = chaveCache('cxv', session.sub, (visao || 'caixa') + '|' + (url.searchParams.get('vendedorId') || ''));
     const hit = lerCacheLeve(ck);
     if (hit) return respostaDoCacheLeve(req, hit);
 
-    // Lista de vendedores (seletor do admin/secretario)
-    const carregarVendedores = async (): Promise<any[]> => {
-      const { data: vs } = await supabase
-        .from('app_users')
-        .select('id, nome, rota')
-        .eq('perfil', 'VENDEDOR')
-        .eq('ativo', true)
-        .order('nome', { ascending: true });
-      return (vs || []).map((v: any) => ({ id: String(v.id), nome: String(v.nome || ''), rota: v.rota || null }));
-    };
+    // ---------------- VISÃO LISTA (gestor, filtro de vendedores) ----------------
+    if (visao === 'lista') {
+      if (session.perfil === 'VENDEDOR') {
+        return NextResponse.json({ ok: false, error: 'Acesso restrito.' }, { status: 403 });
+      }
+      const vendedores = await visaoLista(supabase);
+      return respostaLeve(req, ck, 45_000, { ok: true, visaoLista: true, sqlOk, vendedores });
+    }
 
+    // ---------------- CAIXA DE UM VENDEDOR ----------------
     const alvo = await resolverVendedorAlvo(supabase, session.perfil, String(session.sub), url.searchParams.get('vendedorId'));
     if (!alvo.ok) {
       // ADMIN/SECRETARIO sem escolha ainda (primeira carga): devolve a lista
-      // e o front escolhe — em vez de 400 na cara do usuário.
+      // COM os totais abertos (cards do filtro) — em vez de 400 na cara.
       if (alvo.status === 400 && session.perfil !== 'VENDEDOR') {
-        const vendedores = await carregarVendedores();
-        return respostaLeve(req, ck, 45_000, {
-          ok: true,
-          precisaEscolher: true,
-          sql246Ok,
-          repassesSqlOk,
-          vendedores,
-        });
+        const vendedores = await visaoLista(supabase);
+        return respostaLeve(req, ck, 45_000, { ok: true, precisaEscolher: true, sqlOk, vendedores });
       }
       return NextResponse.json({ ok: false, error: alvo.erro }, { status: alvo.status });
     }
@@ -264,15 +296,14 @@ export async function GET(req: NextRequest) {
     await backfillVendedor(supabase, vid, vnome);
 
     // ------------------------------------------------------------------
-    // LEDGER ABERTO do vendedor: à vista (Dinheiro/Pix/Depósito) + boletos.
-    // Queries separadas (um .or por query) — o LOG precisa dos boletos
-    // PAGOS também (pago_em), não só dos pendentes.
+    // LEDGER ABERTO do vendedor: SOMENTE à vista (Dinheiro/Pix/Depósito).
+    // BLOCO 251: boleto/a prazo NÃO entra mais no caixa por vendedor.
     // ------------------------------------------------------------------
     const camposPg = reciboIndOkCache === false
-      ? 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome, pago_em'
-      : 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome, pago_em, recibo_numero';
+      ? 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome'
+      : 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome, recibo_numero';
 
-    let vistaRes = await supabase
+    let vistaRes: any = await supabase
       .from('caixa_pagamentos')
       .select(camposPg)
       .is('fechamento_id', null)
@@ -284,7 +315,7 @@ export async function GET(req: NextRequest) {
       reciboIndOkCache = false;
       vistaRes = await supabase
         .from('caixa_pagamentos')
-        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome, pago_em')
+        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome')
         .is('fechamento_id', null)
         .in('metodo', ['DINHEIRO', 'PIX', 'DEPOSITO'])
         .or(filtroVendedor(vid, vnome))
@@ -292,14 +323,14 @@ export async function GET(req: NextRequest) {
         .limit(600);
     }
     if (vistaRes.error && sqlFaltando(vistaRes.error)) {
-      return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 118 (fechamento de caixa).' }, { status: 503 });
+      return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 251 (caixa por vendedor).' }, { status: 503 });
     }
     if (vistaRes.error && erroColunaFaltando(vistaRes.error) && vendedorIdOkCache !== false) {
-      // vendedor_id ainda não existe (SQL 246 pendente): retry só pelo nome
+      // vendedor_id ainda não existe (SQL pendente): retry só pelo nome
       vendedorIdOkCache = false;
       vistaRes = await supabase
         .from('caixa_pagamentos')
-        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome, pago_em')
+        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome')
         .is('fechamento_id', null)
         .in('metodo', ['DINHEIRO', 'PIX', 'DEPOSITO'])
         .eq('vendedor', vnome)
@@ -308,42 +339,7 @@ export async function GET(req: NextRequest) {
     }
     if (vistaRes.error) throw vistaRes.error;
 
-    let bolRes = await supabase
-      .from('caixa_pagamentos')
-      .select(camposPg)
-      .is('fechamento_id', null)
-      .eq('metodo', 'BOLETO')
-      .or(filtroVendedor(vid, vnome))
-      .order('criado_em', { ascending: false })
-      .limit(2000);
-    if (bolRes.error && erroColunaFaltando(bolRes.error) && reciboIndOkCache !== false) {
-      bolRes = await supabase
-        .from('caixa_pagamentos')
-        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome, pago_em')
-        .is('fechamento_id', null)
-        .eq('metodo', 'BOLETO')
-        .or(filtroVendedor(vid, vnome))
-        .order('criado_em', { ascending: false })
-        .limit(2000);
-    }
-    if (bolRes.error && erroColunaFaltando(bolRes.error) && vendedorIdOkCache !== false) {
-      vendedorIdOkCache = false;
-      bolRes = await supabase
-        .from('caixa_pagamentos')
-        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome, pago_em')
-        .is('fechamento_id', null)
-        .eq('metodo', 'BOLETO')
-        .eq('vendedor', vnome)
-        .order('criado_em', { ascending: false })
-        .limit(2000);
-    }
-    if (bolRes.error && sqlFaltando(bolRes.error)) {
-      return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 118 (fechamento de caixa).' }, { status: 503 });
-    }
-    if (bolRes.error) throw bolRes.error;
-
     const pags = (vistaRes.data || []) as any[];
-    const boletos = (bolRes.data || []) as any[];
 
     const totais = { dinheiro: 0, pix: 0, deposito: 0, total: 0 };
     for (const p of pags) {
@@ -360,7 +356,7 @@ export async function GET(req: NextRequest) {
 
     // Janela do caixa: último fechamento DO VENDEDOR
     let desdeISO: string | null = null;
-    if (sql246Ok) {
+    if (sqlOk) {
       const { data: ultimo } = await supabase
         .from('caixa_fechamentos_vendedor')
         .select('fechado_em')
@@ -370,38 +366,9 @@ export async function GET(req: NextRequest) {
       desdeISO = ultimo?.[0]?.fechado_em || null;
     }
 
-    // BLOCO 233 (por vendedor) — AZUL / VERDE / A PRAZO
-    const gerados = boletos.filter((b) => !desdeISO || String(b.criado_em) >= desdeISO);
-    const pagosB = boletos.filter((b) => !!b.pago_em && (!desdeISO || String(b.pago_em) >= desdeISO));
-    const pendentesB = boletos.filter((b) => !b.pago_em);
-    const soma = (l: any[]) => round2(l.reduce((a, b) => a + Number(b.valor || 0), 0));
-
-    const resumo = {
-      desde: desdeISO,
-      vista: { dinheiro: totais.dinheiro, pix: totais.pix, deposito: totais.deposito, total: totais.total, qtde: pags.length },
-      prazo: {
-        geradoNoPeriodo: soma(gerados),
-        qtdeGerados: gerados.length,
-        recebidoNoPeriodo: soma(pagosB),
-        qtdeRecebidos: pagosB.length,
-        recebidosLista: pagosB.slice(0, 100).map((b) => ({
-          id: String(b.id),
-          pagoEm: b.pago_em,
-          valor: Number(b.valor || 0),
-          cliente: b.cliente || null,
-          saleId: b.sale_id || null,
-          reciboNumero: (b as any).recibo_numero ? Number((b as any).recibo_numero) : null,
-        })),
-        pendentes: soma(pendentesB),
-        qtdePendentes: pendentesB.length,
-      },
-      totalGerado: round2(totais.total + soma(gerados)),
-      recebidoNoCaixa: totais.total, // à vista trava no fechamento; boleto pago cai na conta da empresa
-    };
-
     // Histórico de fechamentos DO VENDEDOR (recibo de entrega reimprimível)
     let historico: any[] = [];
-    if (sql246Ok) {
+    if (sqlOk) {
       const { data: hist, error: histErr } = await supabase
         .from('caixa_fechamentos_vendedor')
         .select('id, vendedor_nome, fechado_em, fechado_por_nome, total_dinheiro, total_pix, total_deposito, total_geral, qtde_pagamentos, observacao, janela_inicio, recibo_numero')
@@ -428,32 +395,10 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Repasses ao vendedor (pagamentos do admin com recibo)
-    let repasses: any[] = [];
-    if (repassesSqlOk) {
-      const { data: rp, error: rpErr } = await supabase
-        .from('caixa_repasses_vendedor')
-        .select('id, recibo_numero, criado_em, valor, forma, observacao, registrado_por_nome')
-        .eq('vendedor_id', vid)
-        .order('criado_em', { ascending: false })
-        .limit(30);
-      if (!rpErr) {
-        repasses = (rp || []).map((r: any) => ({
-          id: String(r.id),
-          reciboNumero: Number(r.recibo_numero || 0),
-          criadoEm: r.criado_em,
-          valor: Number(r.valor || 0),
-          forma: String(r.forma || 'DINHEIRO'),
-          observacao: r.observacao || null,
-          registradoPorNome: r.registrado_por_nome || null,
-        }));
-      }
-    }
-
-    // Lista de vendedores (seletor do admin/secretario)
+    // Lista de vendedores COM totais abertos (filtro do gestor)
     let vendedores: any[] = [];
     if (session.perfil !== 'VENDEDOR') {
-      vendedores = await carregarVendedores();
+      vendedores = await visaoLista(supabase);
     }
 
     const mapPag = (p: any) => ({
@@ -465,29 +410,23 @@ export async function GET(req: NextRequest) {
       vendedor: p.vendedor,
       metodo: p.metodo,
       valor: Number(p.valor || 0),
-      temComprovante: !!p.comprovante,
       detalhe: p.detalhe,
       usuarioNome: p.usuario_nome,
-      pagoEm: p.pago_em || null,
       reciboNumero: (p as any).recibo_numero ? Number((p as any).recibo_numero) : null,
     });
 
     return respostaLeve(req, ck, 45_000, {
       ok: true,
       precisaEscolher: false,
-      sql246Ok,
-      repassesSqlOk,
+      sqlOk,
       vendedor: { id: vid, nome: vnome, rota: alvo.rota || null },
       vendedores,
       aberto: {
         desde: desdeISO,
         pagamentos: pags.map(mapPag),
-        boletosPendentes: pendentesB.map(mapPag),
         totais,
       },
-      resumo,
       historico,
-      repasses,
     });
   } catch (e: any) {
     console.error('[api/caixa-vendedor][GET] erro:', e?.message);
@@ -511,78 +450,9 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const acao = String(body.acao || '').toUpperCase();
-    // BLOCO 248: mutação do caixa do vendedor derruba o cache (GET e o do
-    // /api/caixa não se misturam — prefixos distintos cxv| e cx|).
+    // BLOCO 248: mutação derruba o cache (GET e o do /api/caixa não se
+    // misturam — prefixos distintos cxv| e cx|).
     invalidarCacheLeve('cxv|');
-
-    // ---------------- REGISTRAR (recebido na rua) ----------------
-    if (acao === 'REGISTRAR') {
-      const metodo = String(body.metodo || '').toUpperCase() as CaixaMetodo;
-      if (!['DINHEIRO', 'PIX', 'DEPOSITO'].includes(metodo)) {
-        return NextResponse.json({ ok: false, error: 'Metodo invalido (DINHEIRO/PIX/DEPOSITO).' }, { status: 400 });
-      }
-      const valor = round2(Number(body.valor || 0));
-      if (!(valor > 0)) {
-        return NextResponse.json({ ok: false, error: 'Valor invalido.' }, { status: 400 });
-      }
-      // VENDEDOR lança SOMENTE no próprio caixa; admin/secretario escolhem.
-      const vid = session.perfil === 'VENDEDOR' ? String(session.sub) : String(body.vendedorId || '');
-      if (!UUID_RE.test(vid)) {
-        return NextResponse.json({ ok: false, error: 'Vendedor invalido.' }, { status: 400 });
-      }
-      const { data: u, error: uErr } = await supabase
-        .from('app_users')
-        .select('id, nome')
-        .eq('id', vid)
-        .limit(1)
-        .maybeSingle();
-      if (uErr || !u) return NextResponse.json({ ok: false, error: 'Vendedor nao encontrado.' }, { status: 404 });
-      const vnome = String((u as any).nome || '');
-
-      const tipo = String(body.tipo || 'AVISTA').toUpperCase();
-      const origem = tipo === 'PRAZO' ? 'RECEBIMENTO' : tipo === 'AJUSTE' ? 'AJUSTE' : 'VENDA';
-      const detalheAuto =
-        tipo === 'PRAZO'
-          ? 'Venda a prazo recebida na rua'
-          : tipo === 'AVISTA'
-            ? 'Venda à vista recebida na rua (lançamento manual)'
-            : 'Ajuste manual do caixa';
-      const detalhe = [detalheAuto, String(body.detalhe || '').trim()].filter(Boolean).join(' — ').slice(0, 220);
-
-      let usuarioNome: string | null = null;
-      if (session.sub && !/^(ADMIN|ENTREGADOR|SECRETARIO)$/.test(session.sub)) {
-        const { data: uu } = await supabase.from('app_users').select('nome').eq('id', session.sub).limit(1).maybeSingle();
-        usuarioNome = (uu as any)?.nome || vnome;
-      }
-
-      const comprovante =
-        typeof body.comprovante === 'string' && body.comprovante.startsWith('data:image') && body.comprovante.length > 3_500_000
-          ? null
-          : typeof body.comprovante === 'string'
-            ? body.comprovante
-            : null;
-
-      const r = await registrarPagamentoCaixa(supabase, {
-        origem: origem as any,
-        metodo,
-        valor,
-        saleId: body.saleId ? String(body.saleId) : null,
-        cliente: body.cliente ? String(body.cliente) : null,
-        vendedor: vnome,
-        vendedorId: vid,
-        comprovante,
-        detalhe,
-        usuarioId: session.sub,
-        usuarioNome,
-      });
-      if (!r.ok) {
-        if (sqlFaltando({ message: r.erro })) {
-          return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 118 (fechamento de caixa).' }, { status: 503 });
-        }
-        return NextResponse.json({ ok: false, error: 'Nao foi possivel registrar no caixa.' }, { status: 500 });
-      }
-      return NextResponse.json({ ok: true, id: r.id });
-    }
 
     // ---------------- EXCLUIR (correção do ledger aberto) ----------------
     if (acao === 'EXCLUIR') {
@@ -600,7 +470,7 @@ export async function POST(req: NextRequest) {
         .limit(1)
         .maybeSingle();
       if (rowExErr && sqlFaltando(rowExErr)) {
-        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 118 (fechamento de caixa).' }, { status: 503 });
+        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 251 (caixa por vendedor).' }, { status: 503 });
       }
       if (rowExErr) throw rowExErr;
       if (!rowEx) return NextResponse.json({ ok: false, error: 'Registro nao encontrado no caixa.' }, { status: 404 });
@@ -627,65 +497,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // ---------------- REPASSE (pagamento do admin ao vendedor) ----------------
-    if (acao === 'REPASSE') {
-      if (!isAdminSession(req)) {
-        return NextResponse.json({ ok: false, error: 'Somente o admin registra pagamento ao vendedor.' }, { status: 403 });
-      }
-      const vid = String(body.vendedorId || '');
-      if (!UUID_RE.test(vid)) return NextResponse.json({ ok: false, error: 'Vendedor invalido.' }, { status: 400 });
-      const valorRep = round2(Number(body.valor || 0));
-      if (!(valorRep > 0)) return NextResponse.json({ ok: false, error: 'Valor do pagamento invalido.' }, { status: 400 });
-      const formaRep = String(body.forma || 'DINHEIRO').toUpperCase();
-      if (!['DINHEIRO', 'PIX'].includes(formaRep)) {
-        return NextResponse.json({ ok: false, error: 'Forma invalida (DINHEIRO/PIX).' }, { status: 400 });
-      }
-      const { data: u, error: uErr } = await supabase.from('app_users').select('nome').eq('id', vid).limit(1).maybeSingle();
-      if (uErr || !u) return NextResponse.json({ ok: false, error: 'Vendedor nao encontrado.' }, { status: 404 });
-
-      let nomeAdminRep: string | null = null;
-      if (session.sub && !/^ADMIN$/.test(session.sub)) {
-        const { data: uu } = await supabase.from('app_users').select('nome').eq('id', session.sub).limit(1).maybeSingle();
-        nomeAdminRep = (uu as any)?.nome || null;
-      }
-
-      const { data: rep, error: repErr } = await supabase
-        .from('caixa_repasses_vendedor')
-        .insert({
-          vendedor_id: vid,
-          vendedor_nome: String((u as any).nome || ''),
-          valor: valorRep,
-          forma: formaRep,
-          observacao: String(body.observacao || '').slice(0, 300) || null,
-          registrado_por_id: session.sub,
-          registrado_por_nome: nomeAdminRep,
-        })
-        .select('id, recibo_numero, criado_em, valor, forma, observacao, registrado_por_nome, vendedor_nome')
-        .single();
-      if (repErr && sqlFaltando(repErr)) {
-        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 246 (caixa por vendedor).' }, { status: 503 });
-      }
-      if (repErr) throw repErr;
-
-      return NextResponse.json({
-        ok: true,
-        repasse: {
-          id: String(rep.id),
-          vendedorNome: rep.vendedor_nome,
-          reciboNumero: Number(rep.recibo_numero || 0),
-          criadoEm: rep.criado_em,
-          valor: Number(rep.valor || 0),
-          forma: String(rep.forma || 'DINHEIRO'),
-          observacao: rep.observacao || null,
-          registradoPorNome: rep.registrado_por_nome || null,
-        },
-      });
-    }
-
     // ---------------- FECHAR (snapshot POR vendedor) — ADMIN ----------------
-    // Regra do caixa do Deivid (167), agora por vendedor: o FECHAR trava
-    // SOMENTE o à vista (Dinheiro/Pix/Depósito) do vendedor — os boletos a
-    // prazo pendentes sobrevivem (só "zeram" quando o pagamento ocorrer).
+    // O FECHAR trava SOMENTE o à vista (Dinheiro/Pix/Depósito) do vendedor e
+    // ZERA o período — regra 251: a prazo não existe nesse caixa, então o
+    // fechamento entrega TUDO que está aberto na tela.
     if (acao === 'FECHAR') {
       if (!isAdminSession(req)) {
         return NextResponse.json({ ok: false, error: 'Somente o admin fecha o caixa.' }, { status: 403 });
@@ -698,7 +513,7 @@ export async function POST(req: NextRequest) {
 
       const probeFec = await supabase.from('caixa_fechamentos_vendedor').select('id').limit(1);
       if (probeFec.error && sqlFaltando(probeFec.error)) {
-        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 246 (caixa por vendedor).' }, { status: 503 });
+        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 251 (caixa por vendedor).' }, { status: 503 });
       }
       if (probeFec.error) throw probeFec.error;
 
@@ -718,7 +533,8 @@ export async function POST(req: NextRequest) {
           .order('criado_em', { ascending: true })
           .limit(limite);
       };
-      let { data: rows, error: rowsErr } = await q(5000, reciboIndOkCache !== false);
+      let rows: any; let rowsErr: any;
+      ({ data: rows, error: rowsErr } = await q(5000, reciboIndOkCache !== false));
       if (rowsErr && erroColunaFaltando(rowsErr) && reciboIndOkCache !== false) {
         reciboIndOkCache = false;
         ({ data: rows, error: rowsErr } = await q(5000, false));
@@ -781,7 +597,7 @@ export async function POST(req: NextRequest) {
           total_geral: totais.total,
           qtde_pagamentos: trava.length,
           observacao,
-          // Snapshot rastreável — SOMENTE o à vista travado (boletos ficam)
+          // Snapshot rastreável — tudo que foi travado no fechamento
           pagamentos: trava.map((p) => ({
             pid: p.id,
             criado_em: p.criado_em,
@@ -798,11 +614,11 @@ export async function POST(req: NextRequest) {
         .select('id, fechado_em, total_geral, recibo_numero, janela_inicio, total_dinheiro, total_pix, total_deposito, qtde_pagamentos')
         .single();
       if (fErr && sqlFaltando(fErr)) {
-        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 246 (caixa por vendedor).' }, { status: 503 });
+        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 251 (caixa por vendedor).' }, { status: 503 });
       }
       if (fErr) throw fErr;
 
-      // Prende SOMENTE o à vista DO VENDEDOR (boletos pendentes continuam)
+      // ZERA: prende o à vista DO VENDEDOR no fechamento (novo período começa vazio)
       const upd = supabase
         .from('caixa_pagamentos')
         .update({ fechamento_id: fech.id })
@@ -823,17 +639,6 @@ export async function POST(req: NextRequest) {
         throw upErr;
       }
 
-      // Aviso dos boletos que sobreviveram ao fechamento
-      let pendQ = supabase
-        .from('caixa_pagamentos')
-        .select('valor')
-        .is('fechamento_id', null)
-        .eq('metodo', 'BOLETO');
-      const { data: pendRows, error: pendErr } = vendedorIdOkCache === false
-        ? await pendQ.eq('vendedor', vnome)
-        : await pendQ.or(filtroVendedor(vid, vnome));
-      const pendentes = pendErr ? [] : pendRows || [];
-
       return NextResponse.json({
         ok: true,
         fechamento: {
@@ -849,10 +654,6 @@ export async function POST(req: NextRequest) {
           deposito: totais.deposito,
           total: totais.total,
           fechadoPorNome: nomeAdmin,
-        },
-        boletosPendentes: {
-          qtde: pendentes.length,
-          valor: round2(pendentes.reduce((a: number, b: any) => a + Number(b.valor || 0), 0)),
         },
       });
     }

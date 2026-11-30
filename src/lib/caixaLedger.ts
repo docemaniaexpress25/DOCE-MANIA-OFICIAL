@@ -49,6 +49,8 @@ export interface PagamentoCaixaInput {
   saleId?: string | null;
   cliente?: string | null;
   vendedor?: string | null;
+  /** BLOCO 246: id do vendedor dono do lançamento (caixa POR vendedor). */
+  vendedorId?: string | null;
   /** dataURL -> vai ao Storage (bucket privado); caminho/base64 existente passa direto */
   comprovante?: string | null;
   detalhe?: string | null;
@@ -118,6 +120,8 @@ export async function registrarPagamentoCaixa(
         sale_id: p.saleId ? String(p.saleId).slice(0, 64) : null,
         cliente: (p.cliente || '').slice(0, 120) || null,
         vendedor: (p.vendedor || '').slice(0, 120) || null,
+        // BLOCO 246: caixa POR vendedor — casamento por id (à prova de renome).
+        vendedor_id: p.vendedorId ? String(p.vendedorId).slice(0, 64) : null,
         comprovante,
         detalhe: (p.detalhe || '').slice(0, 220) || null,
         usuario_id: p.usuarioId ? String(p.usuarioId).slice(0, 64) : null,

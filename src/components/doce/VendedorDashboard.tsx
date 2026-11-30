@@ -27,6 +27,9 @@ import ConfirmModal from '@/components/doce/ConfirmModal';
 import LucroRotaVendedor from '@/components/doce/LucroRotaVendedor';
 // BLOCO 118: caixa da casa (dinheiro/pix recebidos com comprovantes) + regra do David (R5)
 import CaixaFechamento from '@/components/doce/CaixaFechamento';
+// BLOCO 246: CAIXA POR VENDEDOR — um caixa igual ao do Deivid para cada vendedor
+// (dinheiro/pix na rua + venda a prazo recebida, com recibo; quem fecha é o admin)
+import CaixaVendedorView from '@/components/doce/CaixaVendedorView';
 import { isDavidVendedor } from '@/lib/equipe';
 // BLOCO 82: impressão no iPhone — instruções do Bluefy quando a Apple bloqueia o Bluetooth
 import { isIOSDevice, TEXTO_IMPRESSAO_IOS, TITULO_IMPRESSAO_IOS } from '@/lib/iosPrint';
@@ -153,9 +156,15 @@ const podeVerLucroRota = (u: any): boolean =>
   !!u && String(u.role || '').toUpperCase() === 'VENDEDOR' && isDavidVendedor(u);
 // BLOCO 118: Financeiro (comissoes) nao existe para o David — os demais veem.
 const podeVerFinanceiro = (u: any): boolean => !!u && !isDavidVendedor(u);
-// BLOCO 118.3: Caixa existe SOMENTE para o David (R5) — nenhum outro vendedor.
+// BLOCO 118.3: o CAIXA era exclusivo do David (R5).
+// BLOCO 246 (pedido do dono, SUPERSEDE o 118.3): "quero um caixa para cada
+// vendedor igual ao caixa do deivid" — TODO vendedor agora tem caixa. O
+// David (R5) continua na tela exclusiva dele (CaixaFechamento); os DEMAIS
+// ganham o caixa por vendedor (CaixaVendedorView) — a compensação deles
+// segue sendo a comissão; o caixa novo é o DINHEIRO que passam a receber
+// na rua à vista (e a prazo recebida), conferido pelo admin no fechamento.
 const podeVerCaixa = (u: any): boolean =>
-  !!u && String(u.role || '').toUpperCase() === 'VENDEDOR' && isDavidVendedor(u);
+  !!u && String(u.role || '').toUpperCase() === 'VENDEDOR';
 
 // BLOCO 199 — BOLETO DUPLICO (regra do dono): o interruptor "2 BOLETOS" no PDV
 // (tela 6) existe SOMENTE para o vendedor da ROTA 5 (Deivid/David). Casamento
@@ -2124,7 +2133,12 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
       )}
 
       {/* BLOCO 118.3: Caixa EXCLUSIVO do David (R5) — render protegido mesmo que o estado guarde a aba */}
-      {activeTab === 'CAIXA' && podeVerCaixa(user) && <CaixaFechamento user={user} showToast={showToast} />}
+      {/* BLOCO 246: os DEMAIS vendedores ganham o caixa POR vendedor (CaixaVendedorView) */}
+      {activeTab === 'CAIXA' && podeVerCaixa(user) && (
+        isDavidVendedor(user)
+          ? <CaixaFechamento user={user} showToast={showToast} />
+          : <CaixaVendedorView user={user} showToast={showToast} />
+      )}
 
       {activeTab === 'CREDIT' && (
         <div className="space-y-4">

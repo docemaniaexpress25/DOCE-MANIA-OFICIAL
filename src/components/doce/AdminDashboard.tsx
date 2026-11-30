@@ -65,6 +65,9 @@ import MovimentacoesEstoque from '@/components/doce/MovimentacoesEstoque';
 import AReceberPanel from '@/components/doce/AReceberPanel';
 // BLOCO 118: Fechamento de Caixa (dinheiro/pix recebidos com comprovantes, fechado pelo admin)
 import CaixaFechamento from '@/components/doce/CaixaFechamento';
+// BLOCO 246: CAIXA POR VENDEDOR — um caixa igual ao do Deivid para cada vendedor
+// (dinheiro/pix na rua + venda a prazo recebida, fechado/zerado pelo admin, com recibo)
+import CaixaVendedorView from '@/components/doce/CaixaVendedorView';
 // BLOCO 219: tela da baixa automática (contas a receber / boletos / Pix — telemetria + sync na mão)
 import ConciliacaoView from '@/components/doce/ConciliacaoView';
 // BLOCO 221: LOG DE BAIXAS em tela limpa (cada baixa automática na hora que aconteceu)
@@ -160,7 +163,7 @@ interface AdminDashboardProps {
 
 // BLOCO 118: 'CAIXA' agora é o FECHAMENTO DE CAIXA — as comissões viram aba 'COMISSOES'
 // BLOCO 156: 'FISCAL_PRODUTOS' = portal /fiscal-produtos — lista editável NCM/CEST/CFOP
-type TabType = 'HOME' | 'PORTAIS' | 'CATALOGO' | 'CATALOGO_PORTAL' | 'FISCAL_XML' | 'ENTRADAS' | 'CATEGORIAS' | 'VENDEDORES' | 'CARGAS' | 'CLIENTES' | 'HISTORY' | 'COMISSOES' | 'CAIXA' | 'ROTEIRO' | 'REPORTS' | 'CONTAS_RECEBER' | 'COMPROVANTES' | 'ENTREGAS' | 'LUCRO' | 'BACKUP' | 'SETTINGS' | 'CONFIG_ERP' | 'ESTOQUE_MOV' | 'NOTAS_PENDENTES' | 'FISCAL_PRODUTOS' | 'FISCAL_CLIENTES' | 'NOTAS_ESPECIAIS' | 'CONCILIACAO' | 'LOG_BAIXAS';
+type TabType = 'HOME' | 'PORTAIS' | 'CATALOGO' | 'CATALOGO_PORTAL' | 'FISCAL_XML' | 'ENTRADAS' | 'CATEGORIAS' | 'VENDEDORES' | 'CARGAS' | 'CLIENTES' | 'HISTORY' | 'COMISSOES' | 'CAIXA' | 'CAIXA_VENDEDOR' | 'ROTEIRO' | 'REPORTS' | 'CONTAS_RECEBER' | 'COMPROVANTES' | 'ENTREGAS' | 'LUCRO' | 'BACKUP' | 'SETTINGS' | 'CONFIG_ERP' | 'ESTOQUE_MOV' | 'NOTAS_PENDENTES' | 'FISCAL_PRODUTOS' | 'FISCAL_CLIENTES' | 'NOTAS_ESPECIAIS' | 'CONCILIACAO' | 'LOG_BAIXAS';
 
 type ReportType = 'RESUMO' | 'TOP_CLIENTES' | 'TOP_PRODUTOS' | 'CLIENTES_RISCO' | 'VENDAS_CATEGORIAS' | 'PRODUTOS_RENTAVEIS' | null;
 type ReportFilterType = 'RESUMO' | 'TOP_PRODUTOS' | 'TOP_CLIENTES' | 'CATEGORIAS' | 'VENDEDORES' | 'DIVIDAS' | 'PRODUTOS_RENTAVEIS';
@@ -2184,6 +2187,8 @@ ${remessaBloco}
             <MenuCard icon="fa-coins" title="Comissoes" tab="COMISSOES" color="bg-yellow-50 text-yellow-600" />
             {/* BLOCO 118.3: aba do admin — o CAIXA (exclusivo do David R5) que o admin fecha a qualquer instante */}
             <MenuCard icon="fa-cash-register" title="Caixa" tab="CAIXA" color="bg-emerald-50 text-emerald-600" />
+            {/* BLOCO 246: caixa POR vendedor — um caixa igual ao do Deivid para cada vendedor da rua */}
+            <MenuCard icon="fa-sack-dollar" title="Caixa Vendedores" tab="CAIXA_VENDEDOR" color="bg-amber-50 text-amber-600" />
             <MenuCard icon="fa-users-gear" title="Vendedores" tab="VENDEDORES" color="bg-purple-50 text-purple-600" />
             <MenuCard icon="fa-receipt" title="Vendas Realizadas" tab="HISTORY" color="bg-red-50 text-red-600" />
             <MenuCard icon="fa-calendar-days" title="Roteiro" tab="ROTEIRO" color="bg-indigo-50 text-indigo-600" />
@@ -2934,6 +2939,9 @@ ${remessaBloco}
 
       {/* BLOCO 118.3: FECHAMENTO DE CAIXA — caixa exclusivo do David (R5), só dinheiro/pix À VISTA; o admin fecha a qualquer instante */}
       {activeTab === 'CAIXA' && <CaixaFechamento user={props.adminUser} showToast={showToast} />}
+
+      {/* BLOCO 246: CAIXA POR VENDEDOR — um caixa igual ao do Deivid para cada vendedor (seletor do admin); por período o admin fecha e zera, com recibo */}
+      {activeTab === 'CAIXA_VENDEDOR' && <CaixaVendedorView user={props.adminUser} showToast={showToast} />}
 
       {activeTab === 'VENDEDORES' && (
         <div className="space-y-4">

@@ -660,8 +660,13 @@ async function emitirCobrancaUnificada(args: {
     // a MENSAGEM (aparece no PDF). O boleto NUNCA falha por causa da nota.
     // BLOCO 230: o fallback SEM NOTA faz UMA tentativa só (o orçamento de
     // tempo já foi quase todo gasto — antes ele podia somar +2,5 min preso).
+    // BLOCO 249: GUARDA DE ORÇAMENTO — o fallback só roda quando ainda há
+    // fôlego (< 70s do total da emissão): adoção lenta + POST no limite +
+    // fallback podiam somar > 115s (prazo do app/ponte) e o dono via erro
+    // com a emissão ainda viva lá dentro. Sem orçamento, a falha volta na
+    // hora com mensagem clara e o ATUALIZAR/auto-poll completam.
     // -----------------------------------------------------------------
-    if (!r.ok && notaFiscal) {
+    if (!r.ok && notaFiscal && Date.now() - inicioEmissaoMs < 70_000) {
       const semNota = {
         ...payload,
         notaFiscal: undefined,

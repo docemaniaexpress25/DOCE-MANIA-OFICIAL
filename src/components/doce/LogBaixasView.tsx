@@ -117,13 +117,16 @@ const LogBaixasView: React.FC<LogBaixasViewProps> = ({ showToast }) => {
   const toastRef = useRef(showToast);
   useEffect(() => { toastRef.current = showToast; }, [showToast]);
 
-  const carregar = useCallback(async (silencioso = false) => {
+  // BLOCO 249: `forcar` usa cache:'reload' — botão manual e pós-sync ignoram
+  // a cópia do browser (max-age do httpLeve); o poll de rotina usa o cache.
+  const carregar = useCallback(async (silencioso = false, forcar = false) => {
     if (!silencioso) setCarregando(true);
     setErro(null);
     try {
-      // BLOCO 248: sem cache:'no-store' — com o ETag do /api/log-baixas o
-      // browser revalida e recebe 304 sem corpo quando nada mudou (egress ↓).
-      const res = await fetch('/api/log-baixas', { headers: { ...authHeaders() } });
+      // BLOCO 248: sem cache:'no-store' — a rota responde com Cache-Control
+      // max-age (BLOCO 249) e o browser serve a cópia dentro da janela
+      // (0 request = 0 egress = 0 log). Botão manual/pós-sync: cache:'reload'.
+      const res = await fetch('/api/log-baixas', { headers: { ...authHeaders() }, ...(forcar ? { cache: 'reload' as const } : {}) });
       let data: Record<string, unknown> | null = null;
       try { data = await res.json(); } catch { throw new Error(`Erro ${res.status} no servidor`); }
       if (!res.ok || !data?.ok) throw new Error(String(data?.error || data?.erro || `HTTP ${res.status}`));
@@ -157,7 +160,7 @@ const LogBaixasView: React.FC<LogBaixasViewProps> = ({ showToast }) => {
       if (!res.ok || !data.ok) throw new Error(data.erro || 'Falha no sync');
       const motivo = data.motivo ? ` (${data.motivo})` : '';
       showToast?.(`Sync feito: ${data.processadas ?? 0} consultado(s), ${data.baixadas ?? 0} baixado(s)${motivo}`);
-      await carregar(true);
+      await carregar(true, true); // BLOCO 249: fresco após o sync
     } catch (e: unknown) {
       showToast?.(e instanceof Error ? e.message : 'Falha ao sincronizar.', 'error');
     } finally {
@@ -193,7 +196,7 @@ const LogBaixasView: React.FC<LogBaixasViewProps> = ({ showToast }) => {
           </div>
         </div>
         <button
-          onClick={() => void carregar()}
+          onClick={() => void carregar(false, true)}
           className="bg-white p-2.5 rounded-xl shadow-sm border border-gray-100 text-gray-500 active:scale-95 transition-all"
           title="Atualizar agora"
         >

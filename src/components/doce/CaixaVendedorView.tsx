@@ -216,12 +216,15 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   // CARGA: GET /api/caixa-vendedor (vendedor logado = próprio; gestor usa o
   // vendedorSel; primeira carga do gestor devolve a lista p/ o seletor).
   // -------------------------------------------------------------------------
-  const carregar = useCallback(async (silencioso = false, alvoId?: string) => {
+  // BLOCO 249: `forcar` usa cache:'reload' — depois de POST (fechar/lancar/
+  // repasse/excluir) o GET tem que ignorar a cópia do browser (max-age do
+  // httpLeve) e buscar fresco; o poll de rotina segue usando o cache.
+  const carregar = useCallback(async (silencioso = false, alvoId?: string, forcar = false) => {
     if (!silencioso) setCarregando(true);
     setErro(null);
     try {
       const qs = alvoId ? `?vendedorId=${encodeURIComponent(alvoId)}` : '';
-      const res = await fetch(`/api/caixa-vendedor${qs}`, { headers: { ...authHeaders() } });
+      const res = await fetch(`/api/caixa-vendedor${qs}`, { headers: { ...authHeaders() }, ...(forcar ? { cache: 'reload' as const } : {}) });
       const d = await res.json().catch(() => null);
       if (!res.ok || !d?.ok) {
         setErro(String(d?.error || 'Nao foi possivel carregar o caixa do vendedor.'));
@@ -276,7 +279,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
 
   // BLOCO 167 ("o caixa deve sempre atualizar"): polling + voltar pra aba.
   // BLOCO 248 (plano free): 20s → 60s + pula com a aba em background; com o
-  // cache leve 45s + ETag/304 do /api/caixa-vendedor a rodada custa quase zero.
+  // cache leve 45s + max-age no browser (BLOCO 249) a rodada custa quase zero.
   useEffect(() => {
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -440,7 +443,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
       setObs('');
       // BLOCO 234 (por vendedor): o RECIBO DE ENTREGA abre sozinho no fechamento
       if (d.fechamento) abrirReciboEntrega(d.fechamento);
-      void carregar(true, vendedorAtual.id);
+      void carregar(true, vendedorAtual.id, true); // BLOCO 249: fresco
     } catch {
       showToast?.('Sem conexao para fechar o caixa.', 'error');
     } finally {
@@ -483,7 +486,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
       setLancValor('');
       setLancCliente('');
       setLancObs('');
-      void carregar(true, eVendedor ? undefined : vendedorAtual?.id);
+      void carregar(true, eVendedor ? undefined : vendedorAtual?.id, true); // BLOCO 249: fresco
     } catch {
       showToast?.('Sem conexao para registrar o recebimento.', 'error');
     } finally {
@@ -515,7 +518,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
       setRepValor('');
       setRepObs('');
       if (d.repasse) abrirReciboRepasse({ ...(d.repasse as RepasseCx), vendedorNome: vendedorAtual.nome });
-      void carregar(true, vendedorAtual.id);
+      void carregar(true, vendedorAtual.id, true); // BLOCO 249: fresco
     } catch {
       showToast?.('Sem conexao para registrar o pagamento.', 'error');
     } finally {
@@ -539,7 +542,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
       }
       showToast?.('Registro excluído do caixa (a venda não é tocada).', 'success');
       setExcluirAlvo(null);
-      void carregar(true, eVendedor ? undefined : vendedorAtual?.id);
+      void carregar(true, eVendedor ? undefined : vendedorAtual?.id, true); // BLOCO 249: fresco
     } catch {
       showToast?.('Sem conexao para excluir o registro.', 'error');
     } finally {

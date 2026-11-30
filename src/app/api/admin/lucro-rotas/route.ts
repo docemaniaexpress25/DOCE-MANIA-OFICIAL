@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { isAdminSession } from '@/lib/session';
-// BLOCO 248: cache leve + ETag/304 — lucro por rota refaz vendas do mês +
+// BLOCO 248: cache leve + Cache-Control max-age (BLOCO 249) — lucro por rota refaz vendas do mês +
 // itens em lotes + custos (dezenas de queries); com 5 min de TTL o polling
 // deixa de martelar o banco para recalcular o MESMO mês.
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve } from '@/lib/httpLeve';

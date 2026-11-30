@@ -235,11 +235,15 @@ const CaixaFechamento: React.FC<CaixaFechamentoProps> = ({ user, showToast }) =>
   // (log de recebimentos de tudo + a prazo pendente + pagamentos + fechados)
   const [aba, setAba] = useState<'CAIXA' | 'LOG'>('CAIXA');
 
-  const carregar = useCallback(async (silencioso = false) => {
+  // BLOCO 249: `forcar` usa cache:'reload' — depois de POST (fechar/excluir/
+  // repasse) e no botão manual o GET tem que IGNORAR a cópia do browser
+  // (max-age do httpLeve) e buscar fresco; o poll de rotina segue usando a
+  // cópia em cache dentro da janela (0 request = 0 egress = 0 log).
+  const carregar = useCallback(async (silencioso = false, forcar = false) => {
     if (!silencioso) setLoading(true);
     setErro(null);
     try {
-      const res = await fetch('/api/caixa', { headers: { ...authHeaders() } });
+      const res = await fetch('/api/caixa', { headers: { ...authHeaders() }, ...(forcar ? { cache: 'reload' as const } : {}) });
       const d = await res.json().catch(() => null);
       if (!res.ok || !d?.ok) {
         setErro(String(d?.error || 'Nao foi possivel carregar o caixa.'));
@@ -271,8 +275,8 @@ const CaixaFechamento: React.FC<CaixaFechamentoProps> = ({ user, showToast }) =>
   // BLOCO 248 (plano free do Supabase no limite): 20s → 60s + pula o poll
   // com a aba em background (o refresh imediato ao voltar continua — a tela
   // segue "sempre atualizada" para quem está olhando, com 1/3 das rodadas).
-  // Com o cache leve de 45s + ETag/304 no /api/caixa, cada rodada custa 0
-  // query quando nada mudou e 0 payload quando o ETag bate.
+  // Com o cache leve de 45s + max-age no browser (BLOCO 249), cada rodada custa 0
+  // query quando nada mudou e 0 request dentro da janela do max-age.
   useEffect(() => {
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -323,7 +327,7 @@ const CaixaFechamento: React.FC<CaixaFechamentoProps> = ({ user, showToast }) =>
       setModalFechar(false);
       setObs('');
       setDetalhe({});
-      carregar();
+      carregar(true, true); // BLOCO 249: fresco, ignora max-age do browser
     } catch {
       showToast?.('Sem conexao para fechar o caixa.', 'error');
     } finally {
@@ -351,7 +355,7 @@ const CaixaFechamento: React.FC<CaixaFechamentoProps> = ({ user, showToast }) =>
       showToast?.(`Registro removido do caixa${d.excluido?.cliente ? ` (${d.excluido.cliente})` : ''} — a venda segue intacta no histórico.`, 'success');
       setExcluirAlvo(null);
       setDetalhe({});
-      carregar();
+      carregar(true, true); // BLOCO 249: fresco, ignora max-age do browser
     } catch {
       showToast?.('Sem conexao para excluir o registro.', 'error');
     } finally {
@@ -543,7 +547,7 @@ const CaixaFechamento: React.FC<CaixaFechamentoProps> = ({ user, showToast }) =>
       setRepValor('');
       setRepObs('');
       if (d.repasse) abrirRecibo(d.repasse as RepasseDavid);
-      carregar();
+      carregar(true, true); // BLOCO 249: fresco, ignora max-age do browser
     } catch {
       showToast?.('Sem conexão para registrar o pagamento.', 'error');
     } finally {
@@ -697,7 +701,7 @@ const CaixaFechamento: React.FC<CaixaFechamentoProps> = ({ user, showToast }) =>
             <p className="text-[9px] font-bold text-rose-600 leading-relaxed uppercase">
               <i className="fa-solid fa-triangle-exclamation mr-1"></i>{erro}
             </p>
-            <button onClick={() => void carregar()} className="mt-2 bg-rose-600 text-white px-4 py-2 rounded-xl text-[9px] font-black uppercase active:scale-95">Tentar de novo</button>
+            <button onClick={() => void carregar(false, true)} className="mt-2 bg-rose-600 text-white px-4 py-2 rounded-xl text-[9px] font-black uppercase active:scale-95">Tentar de novo</button>
           </div>
         )}
 

@@ -312,7 +312,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch('/api/comprovantes', { headers: authHeaders() });
+        // BLOCO 249: o GET inicial serve da cópia do browser dentro do max-age
+        // (httpLeve — 0 request = 0 egress = 0 log); todo REFETCH (tick: botão
+        // manual, pós-revisar, poll 120s) usa cache:'reload' — tem que chegar
+        // fresco, a lista muda quando um vendedor manda comprovante novo.
+        const res = await fetch('/api/comprovantes', { headers: authHeaders(), ...(comprovantesTick > 0 ? { cache: 'reload' as const } : {}) });
         const d = await res.json();
         if (cancelled || !res.ok) return;
         const list = d.comprovantes || [];
@@ -844,7 +848,7 @@ ${remessaBloco}
   useEffect(() => {
     void carregarNotifServidor();
     // BLOCO 248 (plano free do Supabase no limite): 60s → 180s — o sino com
-    // cache leve 60s + ETag no /api/notificacoes continua praticamente em
+    // cache leve 60s + max-age no browser (BLOCO 249) no /api/notificacoes continua praticamente em
     // tempo real (realtime + som cobrem o resto) com 1/3 das rodadas.
     const iv = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;

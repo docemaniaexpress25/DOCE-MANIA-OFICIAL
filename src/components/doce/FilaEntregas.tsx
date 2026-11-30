@@ -716,11 +716,14 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
     return f.filter(p => vendedorDe(p) === filtroVendedor);
   }, [data, filtroVendedor, soMinhaCarga]);
 
-  const load = useCallback(async (silencioso = false) => {
+  // BLOCO 249: `forcar` usa cache:'reload' — pós-ação (entrega, carga, ordem,
+  // edição) e ao focar a tela o GET ignora a cópia do browser (max-age do
+  // httpLeve); o poll de rotina usa a cópia em cache dentro da janela.
+  const load = useCallback(async (silencioso = false, forcar = false) => {
     if (!silencioso) setLoading(true);
     try {
       const url = modo === 'VENDEDOR' ? '/api/pre-venda?fila=1' : '/api/pre-venda?fila=1&caixa=1';
-      const res = await fetch(url, { headers: authHeaders() });
+      const res = await fetch(url, { headers: authHeaders(), ...(forcar ? { cache: 'reload' as const } : {}) });
       const d: ApiResp = await res.json();
       if (!mounted.current) return;
       if (!res.ok) { if (!silencioso) showToast(d.error || 'Erro ao carregar a fila.', 'error'); }
@@ -749,10 +752,10 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
     mounted.current = true;
     const t0 = setTimeout(() => loadRef.current(), 0);
     // EGRESS/LOG (BLOCO 248, plano free): 120s → 240s + já pula background;
-    // com o cache leve 20s + ETag/304 no /api/pre-venda a rodada sem mudança
-    // não toca o banco nem rebaixa payload.
+    // com o cache leve 20s + max-age no browser (BLOCO 249) a rodada dentro
+    // da janela nem sai do navegador (0 request, 0 egress, 0 log).
     const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) loadRef.current(true); }, 240_000);
-    const onFocus = () => loadRef.current(true);
+    const onFocus = () => loadRef.current(true, true); // BLOCO 249: ao focar, fresco
     window.addEventListener('focus', onFocus);
     return () => { mounted.current = false; clearTimeout(t0); clearInterval(t); if (ordemTimerRef.current) clearTimeout(ordemTimerRef.current); window.removeEventListener('focus', onFocus); };
   }, []);
@@ -776,7 +779,7 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
         return false;
       }
       showToast(okMsg, 'success');
-      if (recarregar) await load(true);
+      if (recarregar) await load(true, true); // BLOCO 249: fresco após a ação
       return true;
     } catch {
       showToast('Sem conexao. Tente novamente.', 'error');
@@ -956,7 +959,7 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
       if (!mounted.current) return;
       if (!res.ok || !d.ok) {
         showToast(d.error || 'Nao foi possivel gravar a ordem.', 'error');
-        await load(true); // reverte buscando a ordem real do banco
+        await load(true, true); // reverte buscando a ordem real do banco (fresco)
         return;
       }
       for (const o of delta) ordemSalvaRef.current.set(o.saleId, o.ordem);
@@ -964,7 +967,7 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
     } catch {
       if (mounted.current) {
         showToast('Sem conexao. Tente novamente.', 'error');
-        await load(true);
+        await load(true, true); // BLOCO 249: fresco
       }
     } finally {
       gravandoOrdemRef.current = false;
@@ -1359,7 +1362,7 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
               o card mostra documento + situação e a nota se bate pelo botão
               Cupom/NF-e e NFC (Janela Fiscal). Vendedor/entregador nao ve. */}
           {modo === 'ADMIN' && p.saleId && (
-            <AcaoFiscalAdmin p={p} showToast={showToast} recarregar={() => { void load(true); }} />
+            <AcaoFiscalAdmin p={p} showToast={showToast} recarregar={() => { void load(true, true); }} />
           )}
 
           {/* entregador/admin: entrega e falha com botoes grandes */}
@@ -2560,7 +2563,7 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
         <EditorPedido
           pedido={editPedido}
           onClose={() => setEditPedido(null)}
-          onSalvo={(msg) => { setEditPedido(null); showToast(msg, 'success'); load(true); }}
+          onSalvo={(msg) => { setEditPedido(null); showToast(msg, 'success'); load(true, true); }}
           showToast={showToast}
         />
       )}

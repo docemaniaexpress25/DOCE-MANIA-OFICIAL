@@ -100,10 +100,13 @@ const SecretarioView: React.FC<{ user: User; showToast: (m: string, t?: 'success
   const alarmTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const mounted = useRef(true);
 
-  const load = useCallback(async (silencioso = false) => {
+  // BLOCO 249: `forcar` usa cache:'reload' — pós-ação (separar/fila) e ao
+  // focar a tela o GET ignora a cópia do browser (max-age do httpLeve); o
+  // poll de rotina usa a cópia em cache dentro da janela (0 request).
+  const load = useCallback(async (silencioso = false, forcar = false) => {
     if (!silencioso) setLoading(true);
     try {
-      const res = await fetch('/api/pre-venda?fila=1', { headers: authHeaders() });
+      const res = await fetch('/api/pre-venda?fila=1', { headers: authHeaders(), ...(forcar ? { cache: 'reload' as const } : {}) });
       const d: ApiResp = await res.json();
       if (!mounted.current) return;
       if (!res.ok) { if (!silencioso) showToast(d.error || 'Erro ao carregar os pedidos.', 'error'); }
@@ -128,10 +131,10 @@ const SecretarioView: React.FC<{ user: User; showToast: (m: string, t?: 'success
     mounted.current = true;
     const t0 = setTimeout(() => load(), 0);
     // EGRESS/LOG (BLOCO 248, plano free): 120s → 240s + já pula background;
-    // com o cache leve 20s + ETag/304 no /api/pre-venda?fila=1 a rodada sem
-    // mudança não toca o banco.
+    // com o cache leve 20s + max-age no browser (BLOCO 249) a rodada dentro
+    // da janela nem sai do navegador.
     const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) load(true); }, 240_000);
-    const onFocus = () => load(true);
+    const onFocus = () => load(true, true); // BLOCO 249: ao focar, fresco
     window.addEventListener('focus', onFocus);
     return () => { mounted.current = false; clearTimeout(t0); clearInterval(t); window.removeEventListener('focus', onFocus); };
   }, [load]);
@@ -159,7 +162,7 @@ const SecretarioView: React.FC<{ user: User; showToast: (m: string, t?: 'success
       }
       showToast(okMsg, 'success');
       sounds.separado();
-      await load(true);
+      await load(true, true); // BLOCO 249: fresco após a ação
       return true;
     } catch {
       showToast('Sem conexao. Tente novamente.', 'error');
@@ -517,7 +520,7 @@ const SecretarioView: React.FC<{ user: User; showToast: (m: string, t?: 'success
             itens: editPedido.itens,
           }}
           onClose={() => setEditPedido(null)}
-          onSalvo={(msg) => { setEditPedido(null); showToast(msg, 'success'); load(true); }}
+          onSalvo={(msg) => { setEditPedido(null); showToast(msg, 'success'); load(true, true); }}
           showToast={showToast}
         />
       )}

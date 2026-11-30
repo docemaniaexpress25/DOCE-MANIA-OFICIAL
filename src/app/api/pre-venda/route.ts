@@ -6,7 +6,7 @@ import { salvarFotoSupabase } from '@/lib/fotoStorage';
 import { sendPushToUser } from '@/lib/pushSender';
 import QRCode from 'qrcode';
 import { buildPixPayload, generateTxid, lerChavePixEntrega } from '@/lib/pix';
-// BLOCO 248: cache leve + ETag/304 — fila/rotas são polladas por 3 telas
+// BLOCO 248: cache leve + Cache-Control max-age (BLOCO 249) — fila/rotas são polladas por 3 telas
 // (entregas, fila do secretario, fila do vendedor); sem cache eram dezenas
 // de queries PostgREST por minuto repetindo o MESMO payload do dia.
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
@@ -1212,7 +1212,7 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const all = url.searchParams.get('all') === '1';
 
-    // BLOCO 248: cache leve 20 s por sessão+query + ETag/304. Mutação via
+    // BLOCO 248: cache leve 20 s por sessão+query + max-age no browser (BLOCO 249). Mutação via
     // POST invalida ('pv|') — a tela vê a mudança no próximo poll na hora;
     // sem mudança, as queries nem chegam ao banco (log ingestion ↓↓).
     const ck = chaveCache('pv', session.sub, url.search);

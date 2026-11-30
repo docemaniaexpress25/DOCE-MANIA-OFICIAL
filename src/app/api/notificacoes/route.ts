@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest } from '@/lib/session';
 import { agendarAutoSyncBoletos } from '@/lib/autoSync';
-// BLOCO 248: cache leve + ETag/304 — o sino do admin pollen a cada 60 s;
+// BLOCO 248: cache leve + Cache-Control max-age (BLOCO 249) — o sino do admin pollen a cada 60 s;
 // dentro do TTL responde da memória e fora dele só rebaixa quando mudou.
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
 
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
   // Auto-sync horario dispara junto (nao atrasa a resposta — roda via after()).
   agendarAutoSyncBoletos();
 
-  // BLOCO 248: cache leve 60 s + ETag/304 (payload do sino quase nunca muda).
+  // BLOCO 248: cache leve 60 s + max-age no browser (BLOCO 249; payload do sino quase nunca muda).
   const ck = chaveCache('notif', session.sub);
   const hit = lerCacheLeve(ck);
   if (hit) return respostaDoCacheLeve(req, hit);

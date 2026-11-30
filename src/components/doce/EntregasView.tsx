@@ -143,10 +143,13 @@ const EntregasView: React.FC<{ user: User; showToast: (m: string, t?: 'success' 
   const [fotoLoading, setFotoLoading] = useState(false);
   const mounted = useRef(true);
 
-  const load = useCallback(async (silencioso = false) => {
+  // BLOCO 249: `forcar` usa cache:'reload' — pós-ação (entregue/falhar/etc.)
+  // e ao focar a tela o GET ignora a cópia do browser (max-age do httpLeve);
+  // o poll de rotina usa a cópia em cache dentro da janela (0 request).
+  const load = useCallback(async (silencioso = false, forcar = false) => {
     if (!silencioso) setLoading(true);
     try {
-      const res = await fetch(entregador ? '/api/pre-venda?all=1' : '/api/pre-venda', { headers: authHeaders() });
+      const res = await fetch(entregador ? '/api/pre-venda?all=1' : '/api/pre-venda', { headers: authHeaders(), ...(forcar ? { cache: 'reload' as const } : {}) });
       const d: ApiResp = await res.json();
       if (!mounted.current) return;
       if (!res.ok) { if (!silencioso) showToast(d.error || 'Erro ao carregar entregas.', 'error'); }
@@ -170,10 +173,10 @@ const EntregasView: React.FC<{ user: User; showToast: (m: string, t?: 'success' 
     // defer: evita setState sincrono dentro do effect (lint)
     const t0 = setTimeout(() => loadRef.current(), 0);
     // BLOCO 248 (plano free): 60s → 120s + só polla com a aba visível (ao
-    // voltar o focus/visibility recarrega) — com o cache leve 20s + ETag/304
-    // no /api/pre-venda a rodada sem mudança não toca o banco.
+    // voltar o focus/visibility recarrega) — com o cache leve 20s + max-age
+    // no browser (BLOCO 249) a rodada dentro da janela nem sai do navegador.
     const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) loadRef.current(true); }, 120_000);
-    const onFocus = () => loadRef.current(true);
+    const onFocus = () => loadRef.current(true, true); // BLOCO 249: ao focar, fresco
     window.addEventListener('focus', onFocus);
     return () => { mounted.current = false; clearTimeout(t0); clearInterval(t); window.removeEventListener('focus', onFocus); };
   }, []);
@@ -193,7 +196,7 @@ const EntregasView: React.FC<{ user: User; showToast: (m: string, t?: 'success' 
         return false;
       }
       showToast(okMsg, 'success');
-      await load(true);
+      await load(true, true); // BLOCO 249: fresco após a ação
       return true;
     } catch {
       showToast('Sem conexao. Tente novamente.', 'error');

@@ -36,12 +36,20 @@ import { executarSyncBoletos, type ResumoSync } from '@/lib/boletosSyncCore';
  * e o cron 3x/dia continuam cobrindo a baixa, então dobrar a janela não
  * atrasa nada que o dono perceba — só poupa metade das rodadas.
  *
+ * BLOCO 249: VOLTOU PARA 60 MINUTOS. O gargalo real do Supabase era o
+ * POLLING das telas (corrigido no 249 com cache de instância + max-age no
+ * navegador: a maioria dos polls nem sai do browser). Uma rodada de sync
+ * por hora custa uma fração insignificante disso e ela é a REDE DE SEGURANÇA
+ * da baixa/linha digitável quando o webhook do Inter não responde — com o
+ * dono relatando emissões lentas desde 27/11, reconciliar em 1h (e não em 2h)
+ * é o que faz o card atualizar sozinho mais cedo.
+ *
  * O throttle fica em globalThis (por instancia serverless). O sync e
  * IDEMPOTENTE (venda PAGO nunca rebaixa), portanto instancias em paralelo
  * nao causam baixa duplicada — no pior caso consultam o Inter duas vezes.
  */
 
-const JANELA_MS = 2 * 60 * 60 * 1000; // BLOCO 248: 120 minutos entre rodadas
+const JANELA_MS = 60 * 60 * 1000; // BLOCO 249: de volta a 60 minutos (248 tinha ido a 120)
 
 export function agendarAutoSyncBoletos(): void {
   try {

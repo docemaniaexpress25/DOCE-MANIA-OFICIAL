@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest, isAdminSession } from '@/lib/session';
 import { registrarPagamentoCaixa, type CaixaMetodo } from '@/lib/caixaLedger';
-// BLOCO 248: cache leve + ETag/304 para o polling não queimar o plano free
+// BLOCO 248: cache leve + Cache-Control max-age (BLOCO 249) para o polling não queimar o plano free
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
 
 /**
@@ -224,7 +224,7 @@ export async function GET(req: NextRequest) {
     const probeRep = await supabase.from('caixa_repasses_vendedor').select('id').limit(1);
     const repassesSqlOk = !probeRep.error;
 
-    // BLOCO 248: cache leve 45 s + ETag/304 — mesmo escudo do /api/caixa
+    // BLOCO 248: cache leve 45 s + max-age no browser (BLOCO 249) — mesmo escudo do /api/caixa
     // contra o polling de 20 s (log ingestion + egress do plano free).
     const ck = chaveCache('cxv', session.sub, url.searchParams.get('vendedorId') || '');
     const hit = lerCacheLeve(ck);

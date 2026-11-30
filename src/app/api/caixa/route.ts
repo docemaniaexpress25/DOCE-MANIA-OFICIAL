@@ -4,7 +4,7 @@ import { sessionFromRequest, isAdminSession } from '@/lib/session';
 import { registrarPagamentoCaixa, type CaixaMetodo, type CaixaOrigem } from '@/lib/caixaLedger';
 // BLOCO 118.3: caixa exclusivo do David (Rota 5) — casamento por nome server-side
 import { isDavidNome } from '@/lib/equipe';
-// BLOCO 248 (plano free do Supabase no limite): cache leve 45 s + ETag/304
+// BLOCO 248 (plano free do Supabase no limite): cache leve 45 s + Cache-Control max-age (BLOCO 249)
 // — o polling do caixa para de refazer as mesmas queries e de rebaixar o
 // mesmo JSON a cada 20 s (log ingestion e egress do Supabase).
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
@@ -170,8 +170,10 @@ export async function GET(req: NextRequest) {
   const supabase = getServiceClient();
   try {
     // BLOCO 248: dentro da janela TTL responde da memória (0 queries no
-    // Supabase = 0 log ingestion) e, fora dela, devolve 304 quando nada
-    // mudou (payload não viaja = egress). Mutação (POST) invalida na hora.
+    // Supabase = 0 log ingestion); fora dela responde 200 SEMPRE com
+    // Cache-Control: private, max-age (BLOCO 249 — fim do 304, que quebrava
+    // o fetch das telas) — dentro do max-age o browser nem envia a request
+    // (0 payload na rede = egress). Mutação (POST) invalida na hora.
     const ck = chaveCache('cx', session.sub);
     const hit = lerCacheLeve(ck);
     if (hit) return respostaDoCacheLeve(req, hit);

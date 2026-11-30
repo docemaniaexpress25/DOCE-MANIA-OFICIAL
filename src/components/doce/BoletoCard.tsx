@@ -350,16 +350,23 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
   // 20+ min depois — o próprio sync/webhook confirmou EM_PROCESSAMENTO na
   // API deles). O auto-poll antigo parava em 24s (6x4s) e o card congelava
   // em “Gerando...” para o dono tocar ATUALIZAR na mão — ele via “não gera”.
-  // Agora o poll ESCALONA: 6x4s (24s) + 8x10s (80s) + 5x20s (100s) =
-  // ~3,4 min de paciência automática, parando no primeiro status final.
-  // O sync (cron 3x/dia + auto-sync 1h) e o webhook continuam a rede por
+  // Agora o poll ESCALONA, parando no primeiro status final.
+  // BLOCO 249 — PACIÊNCIA ESTENDIDA: desde 27/11 o Inter oscila entre
+  // “instantâneo” (26/11) e “processa em 5-15 min” (27/11 → 30/11 nos dados
+  // de produção). Os ~3,4 min antigos expiravam ANTES do Inter processar e o
+  // dono ficava na mão — “demora”. Agora: 6x4s (24s) + 8x10s (80s) +
+  // 5x20s (100s) + 10x30s (300s) = ~8,4 min de paciência automática:
+  // quando o Inter processa tarde, a LINHA DIGITÁVEL APARECE SOZINHA no
+  // card, sem tocar em nada (é o efeito “voltou a ser instantâneo”).
+  // O sync (cron 3x/dia + auto-sync) e o webhook continuam a rede por
   // trás: quando o Inter processar, o card atualiza SOZINHO.
   // ======================================================================
   const pollVivoRef = useRef(false);
   useEffect(() => () => { pollVivoRef.current = false; }, []);
 
-  /** BLOCO 240: agenda de esperas do auto-poll (backoff paciente). */
-  const PLANOPOLL_MS = [4000, 4000, 4000, 4000, 4000, 4000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 20000, 20000, 20000, 20000, 20000];
+  /** BLOCO 240: agenda de esperas do auto-poll (backoff paciente).
+   *  BLOCO 249: +10 rodadas de 30s (~8,4 min totais). */
+  const PLANOPOLL_MS = [4000, 4000, 4000, 4000, 4000, 4000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 20000, 20000, 20000, 20000, 20000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000];
 
   const autoPollUnico = () => {
     let rodadas = 0;

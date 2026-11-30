@@ -3,7 +3,7 @@ import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/s
 import { sessionFromRequest } from '@/lib/session';
 import { hasBoletoColumns } from '@/lib/serverSchema';
 import { agendarAutoSyncBoletos } from '@/lib/autoSync';
-// BLOCO 248: cache leve + ETag/304 (plano free do Supabase)
+// BLOCO 248: cache leve + Cache-Control max-age (plano free; BLOCO 249 fim do 304)
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve } from '@/lib/httpLeve';
 
 /**
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
   // Auto-sync horario: abrir o Log conta como "uso do sistema" (after()).
   agendarAutoSyncBoletos();
 
-  // BLOCO 248: cache leve 120 s + ETag/304 — o log de baixas tem o polling
+  // BLOCO 248: cache leve 120 s + max-age no browser (BLOCO 249) — o log de baixas tem o polling
   // mais pesado do admin (baixas + nomes + eventos + resumo); sem cache eram
   // 4+ queries PostgREST por minuto para devolver sempre o mesmo payload.
   const ck = chaveCache('lb', session.sub);

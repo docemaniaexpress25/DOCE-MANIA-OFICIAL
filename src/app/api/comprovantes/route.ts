@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { isAdminSession } from '@/lib/session';
-// BLOCO 248: cache leve + ETag/304 (plano free do Supabase)
+// BLOCO 248: cache leve + Cache-Control max-age (plano free; BLOCO 249 fim do 304)
 import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve } from '@/lib/httpLeve';
 
 /**
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   try {
     const supabase = getServiceClient();
 
-    // BLOCO 248: cache leve 60 s + ETag/304 — a aba de comprovantes do admin
+    // BLOCO 248: cache leve 60 s + max-age no browser (BLOCO 249) — a aba de comprovantes do admin
     // pollen a cada 120 s (3 queries por rodada; com cache, quase zero).
     const ck = chaveCache('comp', 'admin');
     const hit = lerCacheLeve(ck);

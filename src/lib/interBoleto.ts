@@ -469,7 +469,11 @@ export async function emitirCobrancaComRetry(
           // BLOCO 243: busca alvo pelo vencimento EXATO desta tentativa (a
           // sombra nasceu com ele) — a janela larga de 200 itens podia
           // perder a sombra quando há muitos boletos atrasados na coleção.
-          const sombra = await recuperarEmissaoPorSeuNumero(payload.seuNumero, payload.dataVencimento);
+          // BLOCO 249: soAlvo — dentro do retry SÓ a listagem do dia exato
+          // (o fallback largo custava até +30s e empurrava o GERAR para
+          // além dos 115s do app: erro na tela com a cobrança sendo aceita
+          // lá dentro). A adoção pré-emissão segue com a busca completa.
+          const sombra = await recuperarEmissaoPorSeuNumero(payload.seuNumero, payload.dataVencimento, true);
           if (sombra.ok && sombra.resultado) {
             return { ...sombra.resultado, tentativas: i };
           }
@@ -510,9 +514,18 @@ export async function emitirCobrancaComRetry(
 const SITUACOES_MORTAS_INTER = ['CANCELADO', 'EXPIRADO', 'REJEITADO', 'NEGADO'];
 
 // ---------------------------------------------------------------------------
+/**
+ * BLOCO 249 — opção `soAlvo`: dentro do RETRY da emissão (anti-dobro) a busca
+ * larga de 122 dias NÃO roda — cada página da janela larga custa até 30s e
+ * empurrava o pior caso do GERAR para além dos 115s do app (o dono via erro
+ * com o boleto nascendo lá). A busca pelo DIA EXATO do vencimento é mínima
+ * e encontra a sombra com certeza; a janela larga continua existindo para a
+ * ADOÇÃO pré-emissão (fora do retry, não queima o orçamento do dono).
+ */
 export async function recuperarEmissaoPorSeuNumero(
   seuNumero: string,
-  vencimentoExato?: string
+  vencimentoExato?: string,
+  soAlvo = false
 ): Promise<{ ok: boolean; resultado?: InterCobrancaResultado; erro?: string; procurou?: boolean }> {
   const alvo = String(seuNumero || '').trim().toUpperCase();
   if (!alvo) return { ok: false, erro: 'sem seuNumero' };
@@ -545,7 +558,8 @@ export async function recuperarEmissaoPorSeuNumero(
   if (vencOk) {
     achou = await procurar(vencimentoExato as string, vencimentoExato as string);
   }
-  if (achou === 'FALHA' || achou === null) {
+  // BLOCO 249: dentro do retry (soAlvo) o fallback largo não queima orçamento
+  if (!soAlvo && (achou === 'FALHA' || achou === null)) {
     const ini = new Date(t - 2 * 86400000).toISOString().slice(0, 10);
     const fim = new Date(t + 120 * 86400000).toISOString().slice(0, 10);
     const achouLargo = await procurar(ini, fim);

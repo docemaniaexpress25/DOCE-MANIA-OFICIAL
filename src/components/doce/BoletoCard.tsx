@@ -294,6 +294,18 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
       setCfgApi(r.config || null);
       setPodeDivApi(r.podeDividir === true);
       setPodeCancelApi(r.podeCancelar === true);
+      // BLOCO 250: o card MONTOU com algo processando (dono fechou/reabriu a
+      // tela, ou voltou de outra aba) → o poll ao Inter começa SOZINHO com
+      // consulta imediata. Antes o poll só nascia no clique GERAR: quem
+      // reabria a tela ficava com "Gerando no Inter..." parado e achava que
+      // o boleto não gerou (mesmo o Inter podendo já ter processado).
+      // iniciarPoll é declarado adiante no componente — em runtime já existe
+      // quando este efeito roda (após o render).
+      const temPreso = r.boleto?.status === 'EM_PROCESSAMENTO' || (r.parcelas || []).some(p => p.status === 'EM_PROCESSAMENTO');
+      if (temPreso) {
+        parcelasRef.current = r.parcelas || [];
+        queueMicrotask(() => { if (!pollAtivoRef.current) iniciarPoll(true); });
+      }
       if (r.boleto?.status === 'NAO_GERADO' && !(r.parcelas && r.parcelas.length > 0)) {
         // BLOCO 153: prazo correto = vencimento COMBINADO na venda (tela 6 do
         // PDV — sales.data_vencimento); sem prazo gravado, mantém o padrão +7d
@@ -361,45 +373,138 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
   // O sync (cron 3x/dia + auto-sync) e o webhook continuam a rede por
   // trás: quando o Inter processar, o card atualiza SOZINHO.
   // ======================================================================
-  const pollVivoRef = useRef(false);
-  useEffect(() => () => { pollVivoRef.current = false; }, []);
+  // BLOCO 250 — FIM DO “EM PROCESSAMENTO SEM FIM” (o dono continuou vendo
+  // “Gerando no Inter...” mesmo depois do 249). TRÊS correções reais:
+  //
+  //  (1) O POLL DAS PARCELAS AGORA FALA COM O INTER. O poll antigo
+  //      (autoRefreshParcelas) relia SÓ O SUPABASE (GET /api/boletos =
+  //      leitura do banco): no boleto duplo (rota 5) NINGUÉM perguntava ao
+  //      Inter e a linha digitável das parcelas só chegava pelo sync de
+  //      60 min — “Gerando...” sem fim para o Deivid MESMO COM O INTER
+  //      JÁ PROCESSADO. Agora cada rodada consulta o Inter (CONSULTAR
+  //      por parcelaId — mesma coisa que o boleto único já fazia).
+  //
+  //  (2) PACIÊNCIA ALINHADA AO INTER LENTO: 6x4s + 8x10s + 5x20s + 10x30s
+  //      (8,4 min, mantidos) + 20x60s = ~28,4 MINUTOS de perguntas
+  //      automáticas — o Inter hoje processa em +36 min nos piores casos
+  //      (dados de produção). E com a aba em BACKGROUND as rodadas NÃO
+  //      CONSULTAM (zero chamada escondida: economiza egress do Supabase
+  //      e rate limit do Inter); o poll retoma quando o dono volta.
+  //
+  //  (3) RETOMADA AO VOLTAR PARA A TELA (visibilitychange): visível +
+  //      algo processando + poll parado = CONSULTA IMEDIATA + poll novo.
+  //      O dono que sai e volta sempre vê o estado FRESCO sem tocar em
+  //      nada. Quando o plano inteiro acaba sem resolver, o card mostra
+  //      a verdade: o boleto EXISTE no Inter (não gere outro), o sistema
+  //      segue conferindo sozinho (sync mini a cada 8 min + cron) e o
+  //      ATUALIZAR pergunta na hora quando ele quiser.
+  // ======================================================================
+  const pollSeqRef = useRef(0);       // poll novo invalida o anterior (anti-dobro de loops)
+  const pollAtivoRef = useRef(false); // existe um poll perguntando agora?
+  const [pollExpirou, setPollExpirou] = useState(false); // plano inteiro acabou sem resolver
+  useEffect(() => () => { pollSeqRef.current++; pollAtivoRef.current = false; }, []);
 
-  /** BLOCO 240: agenda de esperas do auto-poll (backoff paciente).
-   *  BLOCO 249: +10 rodadas de 30s (~8,4 min totais). */
-  const PLANOPOLL_MS = [4000, 4000, 4000, 4000, 4000, 4000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 20000, 20000, 20000, 20000, 20000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000];
+  /** BLOCO 240/249/250: agenda de esperas do auto-poll (backoff paciente).
+   *  6x4s (24s) + 8x10s (80s) + 5x20s (100s) + 10x30s (300s) + 20x60s (1200s)
+   *  = ~28,4 min de paciência. Rodadas com a aba oculta NÃO consultam. */
+  const PLANOPOLL_MS = [
+    4000, 4000, 4000, 4000, 4000, 4000,
+    10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000,
+    20000, 20000, 20000, 20000, 20000,
+    30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000,
+    60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000,
+    60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000, 60000,
+  ];
 
-  const autoPollUnico = () => {
-    let rodadas = 0;
-    const passo = async () => {
-      while (rodadas < PLANOPOLL_MS.length) {
-        await new Promise(res => setTimeout(res, PLANOPOLL_MS[rodadas]));
-        rodadas++;
-        if (!pollVivoRef.current) return;
+  /** BLOCO 250: espelho em ref do estado — o poll lê SEMPRE o valor atual
+   *  (closure antiga não enxerga parcelas novas emitidas depois). */
+  const parcelasRef = useRef<BoletoParcelaInfo[]>([]);
+  useEffect(() => { parcelasRef.current = parcelas; }, [parcelas]);
+  const temProcessandoRef = useRef(false);
+  useEffect(() => {
+    temProcessandoRef.current =
+      boleto?.status === 'EM_PROCESSAMENTO' ||
+      parcelas.some(p => p.status === 'EM_PROCESSAMENTO');
+  }, [boleto?.status, parcelas]);
+
+  /** BLOCO 250: UMA rodada do poll — consulta O INTER (não o banco) e
+   *  devolve true quando NADA está mais em EM_PROCESSAMENTO. */
+  const rodadaPollInter = async (): Promise<boolean> => {
+    if (!saleId) return true;
+    const presas = parcelasRef.current.filter(p => p.status === 'EM_PROCESSAMENTO' && p.codigo);
+    if (presas.length > 0) {
+      let tudoFora = true;
+      for (const p of presas) {
+        const c = await boletoService.consultarParcela(saleId, p.id);
+        if (c.ok && c.parcela) {
+          const atual = c.parcela;
+          parcelasRef.current = parcelasRef.current.map(x => (x.id === atual.id ? { ...x, ...atual } : x));
+          setParcelas(parcelasRef.current);
+          if (atual.status === 'EM_PROCESSAMENTO') tudoFora = false;
+        } else {
+          tudoFora = false; // falhou agora — o poll continua
+        }
+      }
+      return tudoFora;
+    }
+    // Boleto único (sem parcelas): consulta direta no Inter.
+    const c = await boletoService.consultar(saleId);
+    if (c.ok && c.boleto) {
+      setBoleto(c.boleto);
+      return c.boleto.status !== 'EM_PROCESSAMENTO';
+    }
+    return false;
+  };
+
+  /** BLOCO 250: inicia UM poll (o novo cancela o anterior pela seq).
+   *  imediato = consulta logo na hora 0 (usado na retomada ao voltar
+  *  para a tela — o dono quer ver o estado AGORA). */
+  const iniciarPoll = (imediato = false) => {
+    const seq = ++pollSeqRef.current;
+    pollAtivoRef.current = true;
+    setPollExpirou(false);
+    void (async () => {
+      if (imediato) {
         try {
-          const c = await boletoService.consultar(saleId);
-          if (!pollVivoRef.current) return;
-          if (c.ok && c.boleto) {
-            setBoleto(c.boleto);
-            if (c.boleto.status !== 'EM_PROCESSAMENTO') return; // linha chegou — para
+          if (await rodadaPollInter()) {
+            if (pollSeqRef.current === seq) { pollAtivoRef.current = false; setPollExpirou(false); }
+            return;
           }
+        } catch { /* segue o plano */ }
+        if (pollSeqRef.current !== seq) return;
+      }
+      for (let i = 0; i < PLANOPOLL_MS.length; i++) {
+        await new Promise(res => setTimeout(res, PLANOPOLL_MS[i]));
+        if (pollSeqRef.current !== seq) return; // um poll novo assumiu
+        // BLOCO 250: aba em background NÃO consulta (0 chamada escondida).
+        if (typeof document !== 'undefined' && document.hidden) continue;
+        try {
+          const resolvido = await rodadaPollInter();
+          if (pollSeqRef.current !== seq) return;
+          if (resolvido) { pollAtivoRef.current = false; return; } // linha chegou — para
         } catch { /* próxima rodada */ }
       }
-    };
-    void passo();
+      pollAtivoRef.current = false;
+      setPollExpirou(true); // paciência toda usada — banner com a verdade
+    })();
   };
 
-  const autoRefreshParcelas = () => {
-    let rodadas = 0;
-    const passo = async () => {
-      while (rodadas < PLANOPOLL_MS.length) {
-        await new Promise(res => setTimeout(res, PLANOPOLL_MS[rodadas]));
-        rodadas++;
-        if (!pollVivoRef.current) return;
-        try { await refrescarParcelas(); } catch { /* próxima rodada */ }
-      }
+  // BLOCO 239: chamadas históricas pós-emissão — agora ambos usam o MESMO
+  // poll unificado (boleto único E parcelas perguntam ao Inter).
+  const autoPollUnico = () => iniciarPoll();
+  const autoRefreshParcelas = () => iniciarPoll();
+
+  // BLOCO 250: o dono VOLTOU para a tela → estado fresco sem clique.
+  useEffect(() => {
+    const h = () => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+      if (!temProcessandoRef.current) return;
+      if (pollAtivoRef.current) return; // o poll vivo já está perguntando
+      iniciarPoll(true); // consulta imediata + plano completo de novo
     };
-    void passo();
-  };
+    document.addEventListener('visibilitychange', h);
+    return () => document.removeEventListener('visibilitychange', h);
+  }, []);
 
   /** Doc/CEP finais: digitado no card > cadastro (mesma regra do boleto único). */
   const docFinal = doc.replace(/\D/g, '') || (clienteDoc || '').replace(/\D/g, '');
@@ -613,6 +718,8 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
     setBusyParcela('');
     if (!r.ok && !r.parcela) { showToast?.(r.erro || 'Falha ao consultar.', 'error'); return; }
     await refrescarParcelas();
+    // BLOCO 250: mesma retomada do boleto único — ATUALIZAR não mata o poll.
+    if (r.parcela?.status === 'EM_PROCESSAMENTO' && !pollAtivoRef.current) iniciarPoll();
   };
 
   /** BLOCO 217: PDF da parcela — mesmo visualizador do boleto único. */
@@ -798,6 +905,9 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
     setBusy(false);
     if (r.erro && !r.boleto) { showToast?.(r.erro, 'error'); return; }
     if (r.boleto) setBoleto(r.boleto);
+    // BLOCO 250: o ATUALIZAR não mata a paciência — se segue processando,
+    // o poll automático retoma (linha chega sozinha mais tarde).
+    if (r.boleto?.status === 'EM_PROCESSAMENTO' && !pollAtivoRef.current) iniciarPoll();
   };
 
   // ============================================================
@@ -1163,6 +1273,15 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
                       O Inter ACEITOU o boleto {p.seq} e está processando lá dentro (hoje eles estão processando devagar). A linha digitável aparece SOZINHA em alguns minutos — não gere outro.
                     </p>
                   )}
+                  {/* BLOCO 250: fim da paciência do poll na PARCELA — mesma
+                      verdade do boleto único: existe lá, sistema segue
+                      conferindo, ATUALIZAR pergunta na hora. */}
+                  {p.status === 'EM_PROCESSAMENTO' && p.codigo && pollExpirou && (
+                    <p className="text-[9px] font-bold text-slate-700 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 leading-snug">
+                      <i className="fa-solid fa-shield-halved mr-1"></i>
+                      O boleto {p.seq} JÁ EXISTE no Inter e segue processando lá (banco lento hoje). O sistema continua conferindo sozinho; toque ATUALIZAR para perguntar agora. NÃO gere outro (dobro).
+                    </p>
+                  )}
                   {p.status === 'EM_PROCESSAMENTO' && p.avisarDestravar && (
                     <p className="text-[8px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5 leading-snug">
                       <i className="fa-solid fa-hourglass-half mr-1"></i>
@@ -1321,6 +1440,16 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
             <p className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1.5 leading-snug">
               <i className="fa-solid fa-circle-info mr-1"></i>
               O Inter ACEITOU este boleto (código {boleto.codigo.slice(0, 8)}) e está processando lá dentro. Hoje o Inter está aceitando rápido mas processando devagar (instabilidade deles — não é erro do app). A linha digitável e o Pix aparecem SOZINHOS em alguns minutos (o sistema consulta por conta própria). NÃO gere outro boleto: este já existe — risco de cobrar o cliente em dobro.
+            </p>
+          )}
+          {/* BLOCO 250: fim da paciência do auto-poll (~28 min) — a verdade
+              na tela: o boleto EXISTE, o sistema segue conferindo sozinho
+              (sync mini 8 min + cron 3x/dia + webhook), e o dono sempre
+              pode perguntar AGORA pelo ATUALIZAR. */}
+          {boleto.status === 'EM_PROCESSAMENTO' && boleto.codigo && pollExpirou && (
+            <p className="text-[9px] font-bold text-slate-700 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 leading-snug">
+              <i className="fa-solid fa-shield-halved mr-1"></i>
+              Este boleto JÁ EXISTE no Inter e continua processando lá (hoje o banco está mais lento que o normal). O sistema segue conferindo sozinho — quando o Inter liberar, o status muda aqui automaticamente. Toque "Atualizar situação no Inter" para perguntar agora; NÃO gere outro boleto (seria cobrado em dobro).
             </p>
           )}
           {['A_RECEBER', 'ATRASADO', 'EM_PROCESSAMENTO'].includes(boleto.status) && (

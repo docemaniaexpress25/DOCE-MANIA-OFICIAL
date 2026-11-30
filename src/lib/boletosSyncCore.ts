@@ -89,6 +89,8 @@ export interface ResumoSync {
   /** BLOCO 231: true quando a rodada incluiu órfãos + varredura de excluídas
    *  (cron 3x/dia e botão do admin); false/nulo = rodada LEVE do auto-sync. */
   pesada?: boolean;
+  /** BLOCO 250: true = rodada MINI do auto-sync de 8 min (só EM_PROCESSAMENTO). */
+  mini?: boolean;
   /** BLOCO 231: por que a rodada não rodou (JA_EM_ANDAMENTO, NADA_ABERTO...). */
   motivo?: string;
   /** BLOCO 231: duração da rodada em ms (transparência da demora). */
@@ -179,6 +181,16 @@ async function marcarBaixaOrigem(
  * Usada por: cron da Vercel (/api/boletos-sync), botão "Sincronizar agora"
  * do admin e AUTO-SYNC horário (lib/autoSync).
  *
+ * BLOCO 250 — RODADA MINI (`soPresos: true`): o auto-sync horário (60 min)
+ * ficou LONGO DEMAIS para o estado EM_PROCESSAMENTO desde que o Inter passou
+ * a aceitar rápido e processar em MINUTOS/ HORAS (casos de +36 min e +3 h nos
+ * dados de produção). O dono via "Gerando no Inter..." parado e achava que o
+ * boleto não gerou. A rodada MINI consulta SOMENTE as cobranças presas em
+ * EM_PROCESSAMENTO (boletos únicos + parcelas, teto 6+6): 1-6 chamadas ao
+ * Inter espalhadas a cada 8 MINUTOS de uso real — egress/log mínimos, e a
+ * linha digitável aparece sozinha em minutos MESMO SEM o card aberto
+ * (complementa o auto-poll do card, que morre quando a aba fecha).
+ *
  * BLOCO 231 — FIM DA DEMORA DO GERAR (a causa real do bug que começou com os
  * blocos 226/228):
  *   1. LOCK anti-sobreposição — cron + auto-sync + botão manual NUNCA mais
@@ -196,10 +208,12 @@ async function marcarBaixaOrigem(
  *      em aberto são cobertos em poucas rodadas em vez de sempre os mesmos 15.
  *
  * @param opts.pesada true = inclui órfãos + varredura de excluídas (cron/manual)
+ * @param opts.soPresos true = rodada MINI (BLOCO 250): só EM_PROCESSAMENTO
  */
-export async function executarSyncBoletos(opts?: { pesada?: boolean }): Promise<ResumoSync> {
+export async function executarSyncBoletos(opts?: { pesada?: boolean; soPresos?: boolean }): Promise<ResumoSync> {
   const inicioRodada = Date.now();
   const pesada = opts?.pesada === true;
+  const soPresos = opts?.soPresos === true;
 
   // ---- BLOCO 231: LOCK POR INSTÂNCIA — uma rodada de cada vez. ----------
   type LockSync = { __dmSyncEmVoo?: boolean; __dmSyncRodada?: number };
@@ -209,13 +223,13 @@ export async function executarSyncBoletos(opts?: { pesada?: boolean }): Promise<
   }
   g.__dmSyncEmVoo = true;
   try {
-    return await rodadaSyncBoletos(pesada, inicioRodada);
+    return await rodadaSyncBoletos(pesada, inicioRodada, soPresos);
   } finally {
     g.__dmSyncEmVoo = false;
   }
 }
 
-async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number): Promise<ResumoSync> {
+async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number, soPresos = false): Promise<ResumoSync> {
   if (!(await hasBoletoColumns())) {
     return { ok: true, processadas: 0, baixadas: 0, motivo: 'SCHEMA_ANTIGO' };
   }
@@ -231,6 +245,8 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number): Promise
 
   const db = getServiceClient();
   const limiteFatia = pesada ? LIMITE_PESADO : LIMITE_LEVE;
+  // BLOCO 250: rodada MINI — a fila é SÓ quem está preso em processamento.
+  const LIMITE_MINI = 6;
   const { data: abertos, error } = await db
     .from('sales')
     .select('id, valor_total, valor_pago, status_pagamento, detalhe_pagamento, inter_boleto_status, inter_boleto_codigo, inter_boleto_seu_numero, inter_boleto_vencimento, inter_boleto_em, client_id')
@@ -255,7 +271,17 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number): Promise
   const gruposRodada = Math.max(1, Math.ceil(resto.length / limiteFatia));
   const offset = ((rodadaN - 1) % gruposRodada) * limiteFatia;
   const fatia = resto.slice(offset, offset + limiteFatia);
-  const fila = [...presos, ...fatia];
+  // BLOCO 250: MINI = só os presos (teto 6); LEVE/PESADA = presos + fatia rotativa.
+  const fila = soPresos ? presos.slice(0, LIMITE_MINI) : [...presos, ...fatia];
+  if (soPresos && fila.length === 0) {
+    // Nenhum boleto único preso — ainda assim confere as PARCELAS presas abaixo.
+    const prazoMini = inicioRodada + PRAZO_RODADA_LEVE_MS;
+    if (await hasSalesBoletosTable()) {
+      const sinc = await sincronizarParcelas(db, LIMITE_MINI, prazoMini, true);
+      return { ok: true, processadas: sinc.processadas, baixadas: sinc.baixadas, destravadas: sinc.destravadas, mini: true, duracaoMs: Date.now() - inicioRodada, ...(sinc.falhas > 0 ? { falhas: [{ id: 'parcelas', erro: `${sinc.falhas} falha(s)` }] } : {}) };
+    }
+    return { ok: true, processadas: 0, baixadas: 0, motivo: 'NADA_PRESO', mini: true, duracaoMs: Date.now() - inicioRodada };
+  }
 
   let processadas = 0;
   let baixadas = 0;
@@ -263,6 +289,8 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number): Promise
   const falhas: Array<{ id: string; erro: string }> = [];
   const hojeSp = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   // BLOCO 239: prazo total da rodada + pausa entre chamadas (sync educado).
+  // BLOCO 250: a rodada MINI usa o prazo da LEVE (40s é muito para 6 consultas,
+  // mas o custo de segurança é zero — a fila já veio cortada).
   const prazoFim = inicioRodada + (pesada ? PRAZO_RODADA_PESADA_MS : PRAZO_RODADA_LEVE_MS);
 
   let primeiroBoleto = true;
@@ -464,7 +492,7 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number): Promise
   // das vendas acima. BLOCO 231: mesma fatia LEVE/PESADA da rodada.
   // BLOCO 239: mesmo prazo total e pausa entre chamadas da rodada.
   if (await hasSalesBoletosTable()) {
-    const sinc = await sincronizarParcelas(db, limiteFatia, prazoFim);
+    const sinc = await sincronizarParcelas(db, soPresos ? LIMITE_MINI : limiteFatia, prazoFim, soPresos);
     processadas += sinc.processadas;
     baixadas += sinc.baixadas;
     destravadas += sinc.destravadas;
@@ -510,6 +538,7 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number): Promise
     orfaos,
     orfaosExcluidas,
     pesada,
+    mini: soPresos,
     duracaoMs: Date.now() - inicioRodada,
     falhas: falhas.length ? falhas : undefined,
   };
@@ -523,7 +552,7 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number): Promise
  * BLOCO 231: cede à emissão do dono entre chamadas e usa FATIA ROTATIVA
  * (mesma disciplina da fila dos boletos únicos).
  */
-async function sincronizarParcelas(db: ReturnType<typeof getServiceClient>, limiteFatia: number, prazoFim: number): Promise<{ processadas: number; baixadas: number; destravadas: number; falhas: number }> {
+async function sincronizarParcelas(db: ReturnType<typeof getServiceClient>, limiteFatia: number, prazoFim: number, soPresos = false): Promise<{ processadas: number; baixadas: number; destravadas: number; falhas: number }> {
   const hojeSp = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   let processadas = 0;
   let baixadas = 0;
@@ -547,9 +576,10 @@ async function sincronizarParcelas(db: ReturnType<typeof getServiceClient>, limi
   const rodadaN = (globalThis as unknown as ContadorRodada2).__dmSyncRodada || 1;
   const presas = cheia.filter(p => String(p.status) === 'EM_PROCESSAMENTO');
   const restantes = cheia.filter(p => String(p.status) !== 'EM_PROCESSAMENTO');
+  // BLOCO 250: rodada MINI — só as parcelas presas (teto já cortado pelo limite).
   const grupos = Math.max(1, Math.ceil(restantes.length / limiteFatia));
   const offsetP = ((rodadaN - 1) % grupos) * limiteFatia;
-  const abertasRot = [...presas, ...restantes.slice(offsetP, offsetP + limiteFatia)];
+  const abertasRot = soPresos ? presas.slice(0, limiteFatia) : [...presas, ...restantes.slice(offsetP, offsetP + limiteFatia)];
 
   let primeiroaParcela = true;
   for (const p of abertasRot) {

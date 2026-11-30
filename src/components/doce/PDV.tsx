@@ -1706,7 +1706,7 @@ const PDV: React.FC<PDVProps> = ({ client, products, minhaCarga, vendedorId, onC
           <button onClick={() => { onCancel(); onNavigateToCredit(); }} className="flex-1 min-w-0 flex items-center gap-2 text-left active:opacity-80">
             <i className="fa-solid fa-triangle-exclamation text-[11px] shrink-0"></i>
             <span className="text-[9px] font-black uppercase tracking-wide break-words">
-              {client.nomeFantasia || 'Cliente'}: R$ {clientDebt.toFixed(2)} em aberto ({clientDebtQtd}) — toque para receber
+              {client.nomeFantasia || client.nome || 'Cliente'}: R$ {clientDebt.toFixed(2)} em aberto ({clientDebtQtd}) — toque para receber
             </span>
           </button>
           <button onClick={() => setDebtBannerMin(true)} title="Minimizar aviso" aria-label="Minimizar aviso de dívida" className="w-9 h-9 shrink-0 rounded-lg bg-white/15 flex items-center justify-center active:scale-90">

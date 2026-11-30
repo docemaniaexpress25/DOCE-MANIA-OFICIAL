@@ -68,6 +68,9 @@ import CaixaFechamento from '@/components/doce/CaixaFechamento';
 // BLOCO 246: CAIXA POR VENDEDOR — um caixa igual ao do Deivid para cada vendedor
 // (dinheiro/pix na rua + venda a prazo recebida, fechado/zerado pelo admin, com recibo)
 import CaixaVendedorView from '@/components/doce/CaixaVendedorView';
+// BLOCO 247: SENHA em TODOS os portais/telas da aba PORTAIS — o Portal do
+// Cliente (tela interna) agora pede o mesmo PIN do admin antes de abrir
+import PortalSenhaGate from '@/components/doce/PortalSenhaGate';
 // BLOCO 219: tela da baixa automática (contas a receber / boletos / Pix — telemetria + sync na mão)
 import ConciliacaoView from '@/components/doce/ConciliacaoView';
 // BLOCO 221: LOG DE BAIXAS em tela limpa (cada baixa automática na hora que aconteceu)
@@ -229,6 +232,16 @@ const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
+  };
+
+  // ====================================================================
+  // BLOCO 247 — NOME REAL DO CLIENTE em todas as telas do admin: o dono viu
+  // "(Cliente)" onde deveria estar o nome. Agora o nome resolve SEMPRE:
+  // nomeFantasia OU nome do cadastro (o spread do mapClient traz os dois).
+  // ====================================================================
+  const nomeClienteDe = (id?: string | null): string => {
+    const c = (props.clients || []).find((x: any) => x.id === id);
+    return String(c?.nomeFantasia || c?.nome || '').trim() || 'Cliente';
   };
 
   // ====================================================================
@@ -2461,15 +2474,17 @@ ${remessaBloco}
       )}
 
       {activeTab === 'CATALOGO_PORTAL' && (
-        <GestaoCatalogoPortal
-          products={props.products}
-          orderedProductIds={props.orderedProductIds}
-          setOrderedProductIds={props.setOrderedProductIds}
-          portalOrderIds={props.portalOrderIds}
-          setPortalOrderIds={props.setPortalOrderIds}
-          updateProduct={props.updateProduct}
-          showToast={showToast}
-        />
+        <PortalSenhaGate titulo="Portal do Cliente" subtitulo="Gestão do catálogo — mesmo PIN do admin" icone="fa-store" accent="bg-green-600">
+          <GestaoCatalogoPortal
+            products={props.products}
+            orderedProductIds={props.orderedProductIds}
+            setOrderedProductIds={props.setOrderedProductIds}
+            portalOrderIds={props.portalOrderIds}
+            setPortalOrderIds={props.setPortalOrderIds}
+            updateProduct={props.updateProduct}
+            showToast={showToast}
+          />
+        </PortalSenhaGate>
       )}
 
       {activeTab === 'FISCAL_XML' && <FiscalXml products={props.products} showToast={showToast} />}
@@ -2809,7 +2824,7 @@ ${remessaBloco}
                   </div>
                   <div className="flex gap-1.5 flex-shrink-0">
                     <button onClick={(e) => { e.stopPropagation(); handleOpenClient(c); }} className="w-10 h-10 bg-green-50 text-green-600 rounded-xl border border-green-100 flex items-center justify-center active:scale-90 shadow-sm" aria-label={`Editar ${c.nomeFantasia || 'cliente'}`}><i className="fa-solid fa-pencil-alt text-xs"></i></button>
-                    <button onClick={(e) => { e.stopPropagation(); setConfirmDelete({ id: c.id, type: 'CLIENT', name: c.nomeFantasia || 'Cliente' }); }} className="w-10 h-10 bg-rose-50 text-rose-600 rounded-xl border border-rose-100 flex items-center justify-center active:scale-90 shadow-sm" aria-label={`Excluir ${c.nomeFantasia || 'cliente'}`}><i className="fa-solid fa-trash-can text-xs"></i></button>
+                    <button onClick={(e) => { e.stopPropagation(); setConfirmDelete({ id: c.id, type: 'CLIENT', name: c.nomeFantasia || c.nome || 'Cliente' }); }} className="w-10 h-10 bg-rose-50 text-rose-600 rounded-xl border border-rose-100 flex items-center justify-center active:scale-90 shadow-sm" aria-label={`Excluir ${c.nomeFantasia || 'cliente'}`}><i className="fa-solid fa-trash-can text-xs"></i></button>
                   </div>
                 </div>
               );
@@ -2996,7 +3011,7 @@ ${remessaBloco}
                   {s.notaStatus === 'REJEITADA' && <span className="text-[9px] font-black px-1.5 py-0.5 rounded uppercase bg-rose-50 text-rose-600" title="Nota rejeitada — toque para reemitir">{rotuloDocumentoNota(s.notaTipo)} ✗</span>}
                   {s.notaStatus === 'EMITINDO' && <span className="text-[9px] font-black px-1.5 py-0.5 rounded uppercase bg-amber-50 text-amber-600" title="Nota processando na SEFAZ">{rotuloDocumentoNota(s.notaTipo)}…</span>}
                   <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase ${s.statusPagamento === 'PAGO' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>{s.statusPagamento === 'PAGO' ? 'RECEBIDA' : 'EM ABERTO'}</span></span></div>
-                <div className="flex justify-between items-end gap-2 min-w-0"><div className="min-w-0"><h4 className="font-bold text-gray-800 text-sm leading-tight break-words">{props.clients.find(c => c.id === s.clientId)?.nomeFantasia || 'Cliente'}</h4><p className="text-[10px] text-gray-400 font-bold uppercase mt-1 break-words">Vend: {props.users.find(u => u.id === s.vendedorId)?.nome ?? 'Desc.'}</p></div><p className="text-sm font-black text-gray-800 tabular-nums whitespace-nowrap shrink-0">R$ {s.valorTotal.toFixed(2)}</p></div>
+                <div className="flex justify-between items-end gap-2 min-w-0"><div className="min-w-0"><h4 className="font-bold text-gray-800 text-sm leading-tight break-words">{nomeClienteDe(s.clientId)}</h4><p className="text-[10px] text-gray-400 font-bold uppercase mt-1 break-words">Vend: {props.users.find(u => u.id === s.vendedorId)?.nome ?? 'Desc.'}</p></div><p className="text-sm font-black text-gray-800 tabular-nums whitespace-nowrap shrink-0">R$ {s.valorTotal.toFixed(2)}</p></div>
                 {/* BLOCO 142: CANCELAR NOTA — só DENTRO do prazo SEFAZ;
                     venceu = o botão SOME do card (regra pedida pelo dono) */}
                 {pz && (
@@ -3385,7 +3400,7 @@ ${remessaBloco}
               const dueDate = s.dataVencimento ? new Date(s.dataVencimento) : null;
               if (dueDate) dueDate.setHours(0,0,0,0);
               const isOverdue = dueDate ? dueDate <= today : false;
-              const clientName = props.clients.find(c => c.id === s.clientId)?.nomeFantasia || 'Cliente';
+              const clientName = nomeClienteDe(s.clientId);
               const vendedorName = props.users.find(u => u.id === s.vendedorId)?.nome || 'N/D';
 
               return (
@@ -3486,7 +3501,7 @@ ${remessaBloco}
           ) : (
             <div className="grid gap-3">
               {filteredComprovantes.map(c => {
-                const clientName = props.clients.find(cl => cl.id === c.client_id)?.nomeFantasia || 'Cliente';
+                const clientName = nomeClienteDe(c.client_id);
                 const sale = props.sales.find(s => s.id === c.sale_id);
                 const saldo = sale ? Number(((sale.valorTotal ?? 0) - (sale.valorPago ?? 0)).toFixed(2)) : null;
                 const isPending = c.status === 'PENDENTE';
@@ -3761,7 +3776,7 @@ ${remessaBloco}
             ) : (
               <>
             <h3 className="font-black text-gray-800 uppercase text-sm mb-2">Receber Pagamento</h3>
-            <p className="text-xs text-gray-400 font-bold uppercase mb-1">{props.clients.find(c => c.id === showReceiveModal.clientId)?.nomeFantasia || 'Cliente'}</p>
+            <p className="text-xs text-gray-400 font-bold uppercase mb-1">{nomeClienteDe(showReceiveModal.clientId)}</p>
             <p className="text-xl font-black text-gray-800 mb-4">R$ {showReceiveModal.valorTotal?.toFixed(2)}</p>
             <div className="space-y-4 text-left">
               <div className="space-y-1">
@@ -3931,7 +3946,7 @@ ${remessaBloco}
             <div className="bg-gradient-to-br from-amber-400 to-orange-500 p-5 flex items-center justify-between">
               <div>
                 <h3 className="font-black text-white text-sm uppercase">Comprovante</h3>
-                <p className="text-white/70 text-[9px] font-bold mt-1">{props.clients.find(c => c.id === comprovanteModalSale.clientId)?.nomeFantasia || 'Cliente'}</p>
+                <p className="text-white/70 text-[9px] font-bold mt-1">{nomeClienteDe(comprovanteModalSale.clientId)}</p>
               </div>
               <button onClick={() => setComprovanteModalSale(null)} className="text-white/70 active:scale-90"><i className="fa-solid fa-xmark text-lg"></i></button>
             </div>
@@ -3987,7 +4002,7 @@ ${remessaBloco}
                 <i className="fa-solid fa-truck-fast text-white text-xl"></i>
               </div>
               <h3 className="font-black text-white text-sm uppercase">Foto da Entrega</h3>
-              <p className="text-white/70 text-[9px] font-bold mt-1">{props.clients.find(c => c.id === fotoEntregaView.sale.clientId)?.nomeFantasia || 'Cliente'}</p>
+              <p className="text-white/70 text-[9px] font-bold mt-1">{nomeClienteDe(fotoEntregaView.sale.clientId)}</p>
             </div>
             <div className="p-5">
               <img src={fotoEntregaView.url} className="w-full rounded-2xl border border-gray-100" alt="Foto da entrega" />
@@ -4365,7 +4380,7 @@ ${remessaBloco}
             <div className="bg-gradient-to-br from-rose-500 to-red-600 p-5 flex items-center justify-between">
               <div>
                 <h3 className="font-black text-white text-sm uppercase">Cancelar nota na SEFAZ</h3>
-                <p className="text-white/70 text-[9px] font-bold mt-1">{rotuloDocumentoNota(cancelNotaModal.sale.notaTipo, 'NF')} {cancelNotaModal.sale.notaNumero || ''} · {props.clients.find(c => c.id === cancelNotaModal.sale.clientId)?.nomeFantasia || 'Cliente'}</p>
+                <p className="text-white/70 text-[9px] font-bold mt-1">{rotuloDocumentoNota(cancelNotaModal.sale.notaTipo, 'NF')} {cancelNotaModal.sale.notaNumero || ''} · {nomeClienteDe(cancelNotaModal.sale.clientId)}</p>
               </div>
               <button onClick={() => !cancelNotaBusy && setCancelNotaModal(null)} className="text-white/70 active:scale-90" aria-label="Fechar"><i className="fa-solid fa-xmark text-lg"></i></button>
             </div>

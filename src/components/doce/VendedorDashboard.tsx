@@ -1260,7 +1260,8 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
   // busca primeiro na lista completa (todas as rotas), depois na da rota.
   const nomeClienteDe = useCallback((clientId: string): string => {
     const c = (allClients || []).find(x => x.id === clientId) || (clients || []).find(x => x.id === clientId);
-    return c?.nomeFantasia || 'Cliente';
+    // BLOCO 247: nome REAL do cliente — nomeFantasia OU nome do cadastro
+    return String(c?.nomeFantasia || c?.nome || '').trim() || 'Cliente';
   }, [allClients, clients]);
 
   // Clientes da MINHA rota ATUAL (a carteira de cobrança segue o cliente,

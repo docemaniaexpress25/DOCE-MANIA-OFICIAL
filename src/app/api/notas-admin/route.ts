@@ -132,6 +132,8 @@ function linhaNota(
     statusPagamento: String(s.status_pagamento || ''),
     dataVenda: String(s.data_venda || ''),
     modoNota: String(s.modo_nota || ''),
+    // BLOCO 247: nome REAL do cliente — o chamador já resolve
+    // nome_fantasia || nome || razao_social; sem cliente nenhum, "Cliente".
     cliente: String(cliente?.nome || 'Cliente'),
     clienteDoc: String(cliente?.cnpj || ''),
     clienteId: String(s.client_id || ''),
@@ -372,7 +374,7 @@ export async function GET(req: NextRequest) {
 
     const vendedores = await nomesDe(s.vendedor_id ? [String(s.vendedor_id)] : [], 'app_users');
     const nota = temNota
-      ? linhaNota(s, { nome: String(client?.nome_fantasia || client?.nome || ''), cnpj: client?.cnpj as string }, String(vendedores.get(String(s.vendedor_id || ''))?.nome || ''))
+      ? linhaNota(s, { nome: String(client?.nome_fantasia || client?.nome || client?.razao_social || ''), cnpj: client?.cnpj as string }, String(vendedores.get(String(s.vendedor_id || ''))?.nome || ''))
       : null;
 
     return NextResponse.json({

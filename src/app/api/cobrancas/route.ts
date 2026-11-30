@@ -58,6 +58,33 @@ const SITUACOES_FECHADAS = new Set([
 let cacheLista: { ts: number; payload: unknown } | null = null;
 const CACHE_MS = 60_000;
 
+// ---------------------------------------------------------------------------
+// BLOCO 247 — NOME REAL DO CLIENTE no portal (fim do "(Cliente)"): o
+// cruzamento vendas×clientes carregava `sales` SEM paginação e o Supabase
+// corta em 1000 linhas (o banco já passou disso: 0-999/1663) — as vendas fora
+// do corte saíam com o nome genérico "Cliente" na lista de cobrança. Agora
+// puxa TODAS as linhas paginando por .range() (1000 por página até acabar).
+// ---------------------------------------------------------------------------
+async function todasAsLinhas(
+  db: SupabaseClient,
+  tabela: string,
+  cols: string
+): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  const PAGE = 1000;
+  let from = 0;
+  for (;;) {
+    const { data, error } = await db.from(tabela).select(cols).range(from, from + PAGE - 1);
+    if (error) break;
+    const rows = (data || []) as Record<string, unknown>[];
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+    from += PAGE;
+    if (from > 100_000) break; // trava de segurança (nunca deve chegar perto)
+  }
+  return out;
+}
+
 export interface BoletoAtrasado {
   codigo: string;
   seuNumero: string;
@@ -224,16 +251,18 @@ export async function GET(req: NextRequest) {
 
   const erp = await lerErpConfig();
 
-  /** Mapas de vendas/clientes usados pelo cruzamento (nome/telefone). */
+  /** Mapas de vendas/clientes usados pelo cruzamento (nome/telefone).
+   *  BLOCO 247: com paginação — sem isso as vendas além da 1000ª não estavam
+   *  no mapa e o portal mostrava "Cliente" sem o nome real. */
   const carregarMapas = async (db: SupabaseClient) => {
-    const [vRes, cRes] = await Promise.all([
-      db.from('sales').select('id, client_id'),
-      db.from('clients').select('id, nome_fantasia, nome, telefone'),
+    const [vendas, clientes] = await Promise.all([
+      todasAsLinhas(db, 'sales', 'id, client_id'),
+      todasAsLinhas(db, 'clients', 'id, nome_fantasia, nome, telefone'),
     ]);
     const vendaPorId = new Map<string, Record<string, unknown>>();
-    for (const s of vRes.data || []) vendaPorId.set(String((s as Record<string, unknown>).id || ''), s as Record<string, unknown>);
+    for (const s of vendas) vendaPorId.set(String(s.id || ''), s);
     const clientePorId = new Map<string, Record<string, unknown>>();
-    for (const c of cRes.data || []) clientePorId.set(String((c as Record<string, unknown>).id || ''), c as Record<string, unknown>);
+    for (const c of clientes) clientePorId.set(String(c.id || ''), c);
     return { vendaPorId, clientePorId };
   };
 
@@ -286,11 +315,14 @@ export async function GET(req: NextRequest) {
   }
 
   // ---------- cruzamento com o banco (nome/telefone/sale) ----------
+  // BLOCO 247: TODAS as vendas/boletos/clientes (paginado) — o corte do
+  // PostgREST em 1000 linhas deixava vendas recentes fora do cruzamento e o
+  // nome do cliente saía como "Cliente".
   const db = getServiceClient();
   const [boletos, vendas, clientes] = await Promise.all([
-    db.from('sales_boletos').select('sale_id, seq, valor, vencimento, status, codigo, seu_numero'),
-    db.from('sales').select('id, client_id'),
-    db.from('clients').select('id, nome_fantasia, nome, telefone'),
+    todasAsLinhas(db, 'sales_boletos', 'sale_id, seq, valor, vencimento, status, codigo, seu_numero'),
+    todasAsLinhas(db, 'sales', 'id, client_id'),
+    todasAsLinhas(db, 'clients', 'id, nome_fantasia, nome, telefone, cnpj, cpf'),
   ]);
 
   const boletoPorChave = new Map<string, Record<string, unknown>>();
@@ -298,14 +330,14 @@ export async function GET(req: NextRequest) {
     const s = String(k || '').trim();
     if (s) boletoPorChave.set(s, row);
   };
-  for (const b of boletos.data || []) {
-    addChave((b as Record<string, unknown>).codigo, b as Record<string, unknown>);
-    addChave((b as Record<string, unknown>).seu_numero, b as Record<string, unknown>);
+  for (const b of boletos) {
+    addChave(b.codigo, b);
+    addChave(b.seu_numero, b);
   }
   const vendaPorId = new Map<string, Record<string, unknown>>();
-  for (const s of vendas.data || []) vendaPorId.set(String((s as Record<string, unknown>).id || ''), s as Record<string, unknown>);
+  for (const s of vendas) vendaPorId.set(String(s.id || ''), s);
   const clientePorId = new Map<string, Record<string, unknown>>();
-  for (const c of clientes.data || []) clientePorId.set(String((c as Record<string, unknown>).id || ''), c as Record<string, unknown>);
+  for (const c of clientes) clientePorId.set(String(c.id || ''), c);
 
   const nomeDe = (saleId: string | null, fallbackDoc: string, fallback: string): string => {
     if (saleId) {
@@ -315,10 +347,10 @@ export async function GET(req: NextRequest) {
     }
     if (fallbackDoc) {
       // cliente pelo documento do pagador (boletos antigos sem sale atrelada)
-      for (const c of clientes.data || []) {
-        const doc = String((c as Record<string, unknown>).cnpj || '').replace(/\D/g, '') || String((c as Record<string, unknown>).cpf || '').replace(/\D/g, '');
+      for (const c of clientes) {
+        const doc = String(c.cnpj || '').replace(/\D/g, '') || String(c.cpf || '').replace(/\D/g, '');
         if (doc && doc === fallbackDoc) {
-          const nm = String((c as Record<string, unknown>).nome_fantasia || (c as Record<string, unknown>).nome || '').trim();
+          const nm = String(c.nome_fantasia || c.nome || '').trim();
           if (nm) return nm;
         }
       }

@@ -429,7 +429,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
     itensVan?: { produtoId: string; nome: string; quantidade: number; valorUnitario: number; unidade?: string }[];
     unidadesVan?: number;
     remessaAtiva?: { id: string; status: string; nota_numero: string; nota_serie: string; nota_chave: string; nota_protocolo: string; pdf_url: string; erro: string; focus_ref: string; valor_total: number; criado_em: string; placa?: string; peso_kg?: number } | null;
-    remessasJornada?: { id: string; status: string; nota_numero: string; focus_ref: string; valor_total: number; criado_em: string; placa?: string; peso_kg?: number; diasDecorridos?: number }[];
+    remessasJornada?: { id: string; status: string; nota_numero: string; focus_ref: string; valor_total: number; criado_em: string; placa?: string; peso_kg?: number; diasDecorridos?: number; diasParaPrazo?: number }[];
     propostaDevolucao?: { produtoId: string; nome: string; valorUnitario: number; carregado: number; vendido: number; devolve: number; porRemessa?: { id: string; ref: string; numero: string; qtd: number; chave: string }[] }[];
     sobrouUnidades?: number;
     devolucoes?: { id: string; status: string; nota_numero: string; erro: string; criado_em: string }[];
@@ -438,6 +438,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
     unidadesCobertas?: number;
     novoSemNota?: { produtoId: string; nome: string; unidades: number }[];
     unidadesNovoSemNota?: number;
+    // BLOCO 245 — prazo de devolução da remessa (14 dias da NF mais antiga).
+    prazoDevolucao?: { diasLimite: number; referencia: string; dataLimite: string; diasRestantes: number; vencida: boolean; diasVencida: number } | null;
   }
   const [fiscalCarga, setFiscalCarga] = useState<CargaFiscalEstado | null>(null);
   const [fiscalLoading, setFiscalLoading] = useState(false);
@@ -449,7 +451,10 @@ const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
   const [pesoKgCarga, setPesoKgCarga] = useState('');
   // BLOCO 237: modal que sugere gerar a NF-e de remessa LOGO APÓS aplicar a
   // carga com acréscimo ("clicar em carregar tem que gerar a nf")
-  const [showRemessaAposCarga, setShowRemessaAposCarga] = useState<{ unidades: number } | null>(null);
+  // BLOCO 245: o modal agora lista os ITENS que ficaram SEM NF-e com a carga
+  // nova (pedido do dono: "me mostre quando adiciono carga que aquele item
+  // ainda nao tem nf") — nome + unidades sem cobertura de remessa viva.
+  const [showRemessaAposCarga, setShowRemessaAposCarga] = useState<{ unidades: number; semNota: { nome: string; unidades: number }[] } | null>(null);
 
   const carregarFiscalCarga = useCallback(async (vId: string) => {
     if (!vId) { setFiscalCarga(null); return; }
@@ -506,6 +511,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
         else if (j.mecanica && j.semItens) showToast('Tudo vendido — estoque devolvido, sem NF-e de devolução.', 'success');
         else if (j.rascunho) showToast(`Devolução RASCUNHO gravada + ${j.mecanicaResumo?.unidades ?? 0} un. devolvidas ao estoque.`, 'success');
         else showToast(`Devolução AUTORIZADA/EMITINDO! ${j.mecanicaResumo?.unidades ?? 0} un. devolvidas ao estoque.`, 'success');
+        // BLOCO 245: devolução fora do prazo de 14 dias => aviso forte na cara
+        // (devolveu atrasado; a carga nova precisa de NOVA remessa).
+        if (j.avisoPrazo) showToast(j.avisoPrazo, 'error');
         setShowDevolverCarga(false);
         setDevolveEdits({});
       } else {
@@ -532,7 +540,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
       `<tr><td>${String(i.nome || '').replace(/</g, '&lt;')}</td><td style="text-align:center">${i.quantidade}</td><td style="text-align:center">${String(i.unidade || 'UN')}</td><td style="text-align:right">${fmt(i.valorUnitario)}</td><td style="text-align:right">${fmt(i.quantidade * i.valorUnitario)}</td></tr>`
     ).join('');
     const remessaBloco = rem
-      ? `<div class="box ok"><b>NF-e REMESSA ${rem.status === 'AUTORIZADA' ? 'AUTORIZADA' : rem.status}</b> — nº ${rem.nota_numero || '—'} série ${rem.nota_serie || '—'}<br>Chave de acesso: ${rem.nota_chave || '—'}<br>Protocolo: ${rem.nota_protocolo || '—'} · Ref: ${rem.focus_ref || '—'}</div>`
+      ? `<div class="box ok"><b>NF-e REMESSA ${rem.status === 'AUTORIZADA' ? 'AUTORIZADA' : rem.status}</b> — nº ${rem.nota_numero || '—'} série ${rem.nota_serie || '—'}<br>Chave de acesso: ${rem.nota_chave || '—'}<br>Protocolo: ${rem.nota_protocolo || '—'} · Ref: ${rem.focus_ref || '—'}<br><b>Prazo de devolução:</b> até 14 dias da emissão${rem.criado_em ? ` (limite ${new Date(new Date(rem.criado_em).getTime() + 14 * 86400000).toLocaleDateString('pt-BR')})` : ''} — passou? devolva pela NF-e 1949 e gere nova remessa.</div>`
       : `<div class="box warn"><b>REMESSA NÃO EMITIDA</b> — gere a NF-e de Remessa (CFOP 5949) ou emita pelo contador antes de a van circular com mercadoria não vendida.</div>`;
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Documento de Porte — Carga ${fc.vendedorNome || ''}</title>
 <style>
@@ -631,9 +639,9 @@ ${remessaBloco}
 <h2>3. Dos procedimentos comprometidos</h2>
 <p>a) Por cada carga carregada na van, emissão de NF-e (modelo 55) de <b>remessa para venda ambulante — CFOP 5.949</b>, sem pagamento (tPag 90), com identificação do vendedor, veículo (placa) e, quando informado, peso bruto da carga;</p>
 <p>b) Cada venda da jornada será documentada por <b>NF-e de venda — CFOP 5.102</b> (DANFE entregue ao cliente na hora), com o estoque remanescente permanecendo sob a propriedade exclusiva do requerente;</p>
-<p>c) O remanescente não vendido retornará ao estabelecimento documentado por <b>NF-e de devolução — CFOP 1.949</b>, com <b>referência às NF-e de remessa</b> correspondentes, devolvendo o estoque fiscal;</p>
+<p>c) O remanescente não vendido retornará ao estabelecimento documentado por <b>NF-e de devolução — CFOP 1.949</b>, com <b>referência às NF-e de remessa</b> correspondentes, <b>em até 14 (quatorze) dias contados da emissão da remessa</b>; expirado esse prazo, o remanescente será devolvido imediatamente e nova NF-e de remessa será emitida para a carga que permanecer em circulação;</p>
 <p>d) Manutenção de <b>manifesto de carga</b> por vendedor/jornada (abaixo), com as remessas ativas, e do controle de venda/devolução no sistema próprio;</p>
-<p>e) Compromisso de observar o <b>prazo de circulação</b> da mercadoria estabelecido na regulamentação estadual [<b>COMPLETAR prazo do RICMS/UF ou do ato concessório</b>], promovendo a devolução ou a venda dentro dele.</p>
+<p>e) Compromisso de observar o <b>prazo de circulação</b> da mercadoria estabelecido na regulamentação estadual [<b>COMPLETAR prazo do RICMS/UF ou do ato concessório</b>] — na ausência de prazo específico, adota-se o compromisso interno de <b>14 (quatorze) dias</b> da emissão da remessa, promovendo a devolução ou a venda dentro dele.</p>
 <h2>4. Do manifesto de carga da van — ${esc(fc.vendedorNome || 'vendedor')}</h2>
 <table>
   <thead><tr><th>NF-e remessa</th><th>Status</th><th>Emissão</th><th>Dias corridos</th><th>Placa</th><th style="text-align:right">Valor</th></tr></thead>
@@ -1197,11 +1205,21 @@ ${remessaBloco}
       .filter(c => c.vendedorId === selectedVendedorId)
       .reduce((acc, curr) => ({ ...acc, [curr.produtoId]: curr.quantidade ?? 0 }), {} as { [id: string]: number });
     const unidadesNovas = itens.reduce((a, i) => a + Math.max(0, i.quantidade - (cargaAtualMap[i.produtoId] ?? 0)), 0);
+    // BLOCO 245: quais ITENS ficaram SEM nota com essa carga — quantidade final
+    // na van − cobertura das remessas vivas (fiscalCarga é o estado PRÉ-carga;
+    // a carga não emite nota, então a cobertura não muda no ato).
+    const semNota = itens
+      .map(i => {
+        const p = props.products.find(pr => pr.id === i.produtoId);
+        const coberto = fiscalCarga?.coberturaRemessas?.find(c => c.produtoId === i.produtoId)?.unidades ?? 0;
+        return { nome: p?.nome || 'Produto', unidades: Math.max(0, i.quantidade - coberto) };
+      })
+      .filter(i => i.unidades > 0);
     const r = await props.applyCargaDirectly(selectedVendedorId, itens);
     setShowConfirmApply(false);
     if (r?.ok) {
       showToast('Carga aplicada com sucesso!');
-      if (unidadesNovas > 0) setShowRemessaAposCarga({ unidades: unidadesNovas });
+      if (unidadesNovas > 0) setShowRemessaAposCarga({ unidades: unidadesNovas, semNota });
     }
     else showToast(r?.erro || 'Erro ao aplicar a carga.', 'error');
   };
@@ -2617,19 +2635,53 @@ ${remessaBloco}
 
                 {(fiscalCarga?.remessasJornada || []).length > 0 && (
                   <div className="rounded-xl bg-white border border-violet-100 p-2.5 space-y-1">
-                    {(fiscalCarga?.remessasJornada || []).map((r, i) => (
-                      <p key={r.id} className="text-[8px] font-bold text-gray-500 leading-snug flex items-center gap-1.5">
-                        <span className="w-4 h-4 rounded-md bg-violet-100 text-violet-700 flex items-center justify-center text-[7px] font-black shrink-0">{i + 1}</span>
-                        <span className="font-black text-gray-700">{r.nota_numero ? `NF ${r.nota_numero}` : r.focus_ref}</span>
-                        <span>· {r.status} · {r.diasDecorridos ?? 0} dia(s) atrás{r.peso_kg ? ` · ${r.peso_kg} kg` : ''}</span>
-                      </p>
-                    ))}
+                    {(fiscalCarga?.remessasJornada || []).map((r, i) => {
+                      // BLOCO 245: cada remessa mostra seu vencimento individual
+                      // (14 dias da própria emissão) — mesma conta do banner
+                      // (diasParaPrazo, floor com fração) para não divergir.
+                      const resta = typeof r.diasParaPrazo === 'number' ? r.diasParaPrazo : 14 - (r.diasDecorridos ?? 0);
+                      const venc = resta < 0;
+                      return (
+                        <p key={r.id} className="text-[8px] font-bold text-gray-500 leading-snug flex items-center gap-1.5 flex-wrap">
+                          <span className="w-4 h-4 rounded-md bg-violet-100 text-violet-700 flex items-center justify-center text-[7px] font-black shrink-0">{i + 1}</span>
+                          <span className="font-black text-gray-700">{r.nota_numero ? `NF ${r.nota_numero}` : r.focus_ref}</span>
+                          <span>· {r.status} · {r.diasDecorridos ?? 0} dia(s) atrás{r.peso_kg ? ` · ${r.peso_kg} kg` : ''}</span>
+                          <span className={`shrink-0 text-[7px] font-black uppercase rounded-md px-1.5 py-0.5 border ${venc ? 'bg-rose-50 border-rose-200 text-rose-700' : resta <= 3 ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-emerald-50 border-emerald-100 text-emerald-700'}`}>
+                            {venc ? `VENCIDA há ${-resta}d` : `devolve em ${resta}d`}
+                          </span>
+                        </p>
+                      );
+                    })}
                     {(fiscalCarga?.sobrouUnidades ?? 0) > 0 && (
                       <p className="text-[9px] font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1.5 mt-1"><i className="fa-solid fa-boxes-stacked mr-1"></i>Sobrou {fiscalCarga?.sobrouUnidades} un. a devolver — o DEVOLVER consolida TODAS as remessas numa única NF-e 1949.</p>
                     )}
-                    <p className="text-[7.5px] font-bold text-gray-400 leading-snug">Prazo de circulação da remessa: definido no RICMS do seu estado / regime especial (confirme com o contador) — a idade de cada NF-e aparece acima para você acompanhar.</p>
+                    <p className="text-[7.5px] font-bold text-gray-400 leading-snug">Regime especial: devolução do remanescente em até 14 dias da emissão da remessa. Passou? DEVOLVA a carga (NF-e 1949) e gere NOVA remessa para o que seguir na van.</p>
                   </div>
                 )}
+
+                {/* BLOCO 245 — PRAZO DE DEVOLUÇÃO (14 dias): banner que avisa o
+                    dono a devolver a tempo ou que já venceu (devolver + nova NF). */}
+                {(() => {
+                  const pz = fiscalCarga?.prazoDevolucao;
+                  if (!pz) return null;
+                  const fmtD = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR'); };
+                  if (pz.vencida) return (
+                    <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 space-y-1">
+                      <p className="text-[10px] font-black text-rose-700 uppercase leading-snug"><i className="fa-solid fa-triangle-exclamation mr-1"></i>Prazo de devolução VENCIDO há {pz.diasVencida} dia(s)</p>
+                      <p className="text-[8.5px] font-bold text-rose-700 leading-snug">Limite era {fmtD(pz.dataLimite)} (14 dias da NF mais antiga). DEVOLVA a carga hoje — a NF-e 1949 fecha o ciclo — e gere a NOVA remessa para o que seguir na van.</p>
+                      <p className="text-[8px] font-bold text-rose-500 leading-snug">Circulando com remessa vencida, a carga fica irregular na fiscalização.</p>
+                    </div>
+                  );
+                  if (pz.diasRestantes <= 3) return (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-1">
+                      <p className="text-[10px] font-black text-amber-700 uppercase leading-snug"><i className="fa-solid fa-hourglass-half mr-1"></i>{pz.diasRestantes === 0 ? 'Último dia para devolver a carga' : `Faltam ${pz.diasRestantes} dia(s) para devolver`}</p>
+                      <p className="text-[8.5px] font-bold text-amber-700 leading-snug">Devolução até {fmtD(pz.dataLimite)} (14 dias da NF mais antiga). Passou? devolva e gere a NOVA remessa da carga que seguir na van.</p>
+                    </div>
+                  );
+                  return (
+                    <p className="text-[8px] font-bold text-gray-500 bg-white border border-gray-100 rounded-xl px-2.5 py-2 leading-snug"><i className="fa-regular fa-calendar-check mr-1 text-emerald-600"></i>Devolução até <b>{fmtD(pz.dataLimite)}</b> ({pz.diasRestantes} dias) — 14 dias da NF mais antiga; depois disso devolve e gera nova remessa.</p>
+                  );
+                })()}
 
                 <div className="grid grid-cols-2 gap-2">
                   {(() => {
@@ -2662,7 +2714,7 @@ ${remessaBloco}
                   </button>
                 </div>
                 <p className="text-[8px] font-bold text-gray-400 leading-snug px-0.5">
-                  Fluxo da jornada: carregar (Aplicar) → REMESSA 5949 das unidades novas → carregou mais? OUTRA remessa só com o acréscimo → vendas com NF-e 5102 (DANFE mini) → DEVOLVER emite a 1949 do que não vendeu (referencia TODAS as remessas), devolve o estoque à casa e encerra a jornada.
+                  Fluxo da jornada: carregar (Aplicar) → REMESSA 5949 das unidades novas → carregou mais? OUTRA remessa só com o acréscimo → vendas com NF-e 5102 (DANFE mini) → DEVOLVER em até 14 DIAS emite a 1949 do que não vendeu (referencia TODAS as remessas), devolve o estoque à casa e encerra a jornada — passou do prazo? devolve e gera nova remessa para seguir.
                 </p>
               </div>
 
@@ -3757,7 +3809,22 @@ ${remessaBloco}
             <span className="w-14 h-14 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center mx-auto mb-3"><i className="fa-solid fa-file-export text-xl"></i></span>
             <h3 className="font-black text-gray-800 text-base mb-1 uppercase">Carga aplicada</h3>
             <p className="text-xs text-gray-500 font-bold mb-2">+{showRemessaAposCarga.unidades} un. novas na van</p>
-            <p className="text-[10px] text-gray-400 font-bold mb-5 leading-snug">Gerar a NF-e de remessa agora? A nota sai SOMENTE com as unidades novas (CFOP 5949, sem pagamento), já com placa, Documento de Porte e Requerimento.</p>
+            {/* BLOCO 245: o dono pediu "me mostre quando adiciono carga que
+                aquele item ainda nao tem nf" — lista por item o que ficou sem
+                cobertura de remessa (a NF nova sai só com eles). */}
+            {(showRemessaAposCarga.semNota || []).length > 0 && (
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 mb-3 text-left space-y-1">
+                <p className="text-[8.5px] font-black text-rose-700 uppercase leading-snug"><i className="fa-solid fa-file-circle-exclamation mr-1"></i>Itens que ficaram SEM NF-e:</p>
+                {showRemessaAposCarga.semNota.map(i => (
+                  <p key={i.nome} className="text-[9px] font-black text-rose-700 leading-snug flex items-center justify-between gap-2">
+                    <span className="truncate">{i.nome}</span>
+                    <span className="shrink-0 bg-rose-100 border border-rose-200 rounded-md px-1.5 py-0.5">{i.unidades} un.</span>
+                  </p>
+                ))}
+                <p className="text-[7.5px] font-bold text-rose-500 leading-snug pt-0.5">Gere a remessa para essas unidades saírem com nota (carga nova = nota nova = porte novo).</p>
+              </div>
+            )}
+            <p className="text-[10px] text-gray-400 font-bold mb-5 leading-snug">Gerar a NF-e de remessa agora? A nota sai SOMENTE com as unidades novas (CFOP 5949, sem pagamento), já com placa, Documento de Porte e Requerimento. Devolução do remanescente em até 14 dias.</p>
             <div className="flex flex-col gap-2">
               <button onClick={() => { setShowRemessaAposCarga(null); void gerarRemessaCarga(); }} className="w-full bg-violet-600 text-white font-black py-4 rounded-2xl shadow-lg active:scale-95 uppercase text-xs tracking-widest">Gerar NF-e agora</button>
               <button onClick={() => setShowRemessaAposCarga(null)} className="w-full py-3 text-gray-400 font-bold uppercase text-[10px] tracking-widest">Depois</button>
@@ -3818,6 +3885,22 @@ ${remessaBloco}
                   </p>
                 </>
               )}
+              {/* BLOCO 245 — prazo de devolução dentro do modal (última olhada
+                  antes de confirmar): vencido => vermelho; faltando <= 3 => âmbar. */}
+              {(() => {
+                const pz = fiscalCarga?.prazoDevolucao;
+                if (!pz) return null;
+                const fmtD = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR'); };
+                if (pz.vencida) return (
+                  <p className="text-[9px] font-black text-rose-700 bg-rose-50 border border-rose-300 rounded-xl p-2.5 leading-snug"><i className="fa-solid fa-triangle-exclamation mr-1"></i>DEVOLUÇÃO FORA DO PRAZO: limite era {fmtD(pz.dataLimite)} ({pz.diasVencida} dia(s) vencido(s)). Devolva AGORA e gere NOVA remessa para a carga que seguir na van.</p>
+                );
+                if (pz.diasRestantes <= 3) return (
+                  <p className="text-[9px] font-black text-amber-700 bg-amber-50 border border-amber-300 rounded-xl p-2.5 leading-snug"><i className="fa-solid fa-hourglass-half mr-1"></i>Prazo: devolver até {fmtD(pz.dataLimite)} ({pz.diasRestantes === 0 ? 'ÚLTIMO DIA' : `faltam ${pz.diasRestantes} dia(s)`}).</p>
+                );
+                return (
+                  <p className="text-[8.5px] font-bold text-gray-500 px-1 leading-snug"><i className="fa-regular fa-calendar-check mr-1 text-emerald-600"></i>Prazo de devolução: até {fmtD(pz.dataLimite)} (14 dias da NF mais antiga).</p>
+                );
+              })()}
               <button onClick={devolverCargaAutomatico} disabled={busyFiscal}
                 className={`w-full font-black py-4 rounded-2xl shadow-lg active:scale-95 uppercase text-xs tracking-widest flex items-center justify-center gap-2 ${busyFiscal ? 'bg-gray-100 text-gray-300' : 'bg-rose-600 text-white'}`}>
                 <i className={`fa-solid ${busyFiscal ? 'fa-spinner fa-spin' : 'fa-rotate-left'}`}></i>

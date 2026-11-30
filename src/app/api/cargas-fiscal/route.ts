@@ -21,6 +21,7 @@ import {
   resumoDevolucaoConsolidada,
   totalSobrouUnidades,
   totalItensCarga,
+  prazoDevolucaoDaJornada,
   EmitenteCargaFiscal,
   ItemCargaFiscal,
 } from '@/lib/cargaFiscal';
@@ -317,10 +318,18 @@ export async function GET(req: NextRequest) {
   const remessasComIdade = remessas.map(r => ({
     ...r,
     diasDecorridos: Math.max(0, Math.floor((agoraTs - new Date(r.criado_em).getTime()) / 86_400_000)),
+    // BLOCO 245: dias REAIS até o prazo individual de 14 dias (mesma conta do
+    // prazoDevolucaoDaJornada — floor com fração) para o badge ficar idêntico
+    // ao banner (nada de "vencida há 4d" no badge e "5 dias" no banner).
+    diasParaPrazo: Math.floor((new Date(r.criado_em).getTime() + 14 * 86_400_000 - agoraTs) / 86_400_000),
   }));
 
   // BLOCO 237: cobertura fiscal — o quanto da van já tem nota e o que é novo.
   const cobertura = coberturaDasRemessas(remessas, van);
+
+  // BLOCO 245 — prazo de devolução: 14 dias da remessa ATIVA mais antiga;
+  // vencida => aviso para DEVOLVER e gerar NOVA remessa.
+  const prazoDevolucao = prazoDevolucaoDaJornada(remessas);
 
   return NextResponse.json({
     ...base,
@@ -341,6 +350,8 @@ export async function GET(req: NextRequest) {
     unidadesCobertas: cobertura.unidadesCobertas,
     novoSemNota: cobertura.novoSemNota,
     unidadesNovoSemNota: cobertura.unidadesNovoSemNota,
+    // BLOCO 245 — prazo de devolução (14 dias) com data limite e vencimento.
+    prazoDevolucao,
   });
 }
 
@@ -660,7 +671,20 @@ export async function POST(req: NextRequest) {
       return BAD(502, `Devolução REJEITADA pela SEFAZ (estoque da van NÃO foi tocado): ${res.motivo || 'Aguardando SEFAZ'}`, { devolucao: row, avisos: val.avisos });
     }
     const mecanica = await mecanicaEfinaliza();
-    return NextResponse.json({ ok: true, devolucao: row, mecanicaResumo: mecanica, avisos: val.avisos });
+    // BLOCO 245 — aviso do prazo no resultado da devolução: se a remessa mais
+    // antiga da jornada passou de 14 dias, o dono precisa saber que a
+    // devolução foi FORA do prazo e que a carga nova ganha NOVA remessa.
+    const prazo = prazoDevolucaoDaJornada(remessas);
+    const avisoPrazo = prazo?.vencida
+      ? `Atenção: a devolução saiu FORA do prazo de ${prazo.diasLimite} dias (${prazo.diasVencida} dia(s) vencida(s) desde a NF mais antiga). Se a van continuar circulando, devolva também o que ficou e gere a NOVA remessa com a carga a partir de hoje.`
+      : '';
+    return NextResponse.json({
+      ok: true,
+      devolucao: row,
+      mecanicaResumo: mecanica,
+      avisos: val.avisos,
+      ...(avisoPrazo ? { avisoPrazo } : {}),
+    });
   }
 
   return BAD(400, `Ação desconhecida: ${String(body.acao || '(vazio)')}. Use REMESSA ou DEVOLUCAO.`);

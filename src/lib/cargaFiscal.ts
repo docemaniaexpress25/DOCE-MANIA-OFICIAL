@@ -44,6 +44,59 @@ export const NATUREZA_DEVOLUCAO_REMESSA = 'DEVOLUÇÃO DE REMESSA PARA VENDA AMB
 export const CFOP_REMESSA = '5949';
 export const CFOP_DEVOLUCAO_REMESSA = '1949';
 
+/**
+ * BLOCO 245 — PRAZO DE DEVOLUÇÃO DA REMESSA (regra do dono):
+ * "quando eu devolver tem que ser até 14 dias né, me de o aviso que eu
+ * preciso devolver e gerar uma nova nf então".
+ * O remanescente da remessa 5949 tem até 14 DIAS da emissão da NF-e mais
+ * antiga da jornada para voltar pela devolução 1949; passou o prazo, a
+ * carga tem que ser DEVOLVIDA e a carga nova ganha NOVA remessa.
+ */
+export const PRAZO_DEVOLUCAO_DIAS = 14;
+
+export interface PrazoDevolucao {
+  diasLimite: number;
+  /** criado_em da remessa mais antiga ativa (referência da contagem). */
+  referencia: string;
+  /** data limite = emissão + 14 dias (ISO). */
+  dataLimite: string;
+  /** dias que ainda faltam (0 no dia do limite; negativo quando vencida). */
+  diasRestantes: number;
+  vencida: boolean;
+  /** quantos dias já passaram do limite (0 se não vencida). */
+  diasVencida: number;
+}
+
+/**
+ * BLOCO 245 — prazo de devolução da JORNADA: conta sempre da remessa ATIVA
+ * mais antiga (é a que vence primeiro). Sem remessa ativa = null.
+ */
+export function prazoDevolucaoDaJornada(
+  remessas: { criado_em: string }[],
+  agoraTs: number = Date.now(),
+): PrazoDevolucao | null {
+  const datas = remessas
+    .map(r => new Date(r.criado_em).getTime())
+    .filter(t => Number.isFinite(t) && t > 0)
+    .sort((a, b) => a - b);
+  if (datas.length === 0) return null;
+  const inicio = datas[0];
+  const limiteTs = inicio + PRAZO_DEVOLUCAO_DIAS * 86_400_000;
+  const diffMs = limiteTs - agoraTs;
+  const diasRestantes = Math.floor(diffMs / 86_400_000);
+  const vencida = diffMs < 0;
+  return {
+    diasLimite: PRAZO_DEVOLUCAO_DIAS,
+    referencia: new Date(inicio).toISOString(),
+    dataLimite: new Date(limiteTs).toISOString(),
+    diasRestantes,
+    vencida,
+    // BLOCO 245: mesma base do badge por remessa (floor) — nunca 0 quando
+    // vencida, senão o banner diria "vencido há 0 dias".
+    diasVencida: vencida ? Math.max(1, -diasRestantes) : 0,
+  };
+}
+
 export interface ItemCargaFiscal {
   produtoId: string;
   nome: string;
@@ -83,7 +136,9 @@ export function informacoesRemessaCarga(opts: {
     `para venda a pronta entrega no período de ${opts.dias} dia(s).` +
     veiculo +
     ' As vendas serão emitidas por NF-e (CFOP 5102) pelo próprio emitente. ' +
-    'O remanescente não vendido retorna ao estabelecimento por NF-e de devolução (CFOP 1949) referenciando esta nota.'
+    'O remanescente não vendido retorna ao estabelecimento por NF-e de devolução (CFOP 1949) referenciando esta nota. ' +
+    `Devolução do remanescente em até ${PRAZO_DEVOLUCAO_DIAS} dias da emissão (regime especial); ` +
+    `após esse prazo, devolver e emitir nova remessa para a carga que continuar em circulação.`
   );
 }
 

@@ -397,7 +397,40 @@ const tables: Record<string, any[]> = {
   cargas: [{ id: 'carga-1', vendedor_id: 'rota2user', produto_id: 'prod-t1', quantidade: 30, data: new Date().toISOString() }, { id: 'carga-2', vendedor_id: 'rota2user', produto_id: 'prod-1', quantidade: 20, data: new Date().toISOString() }, { id: 'carga-3', vendedor_id: 'vend01', produto_id: 'prod-1', quantidade: 25, data: new Date().toISOString() }, { id: 'carga-4', vendedor_id: 'vend04', produto_id: 'prod-1', quantidade: 25, data: new Date().toISOString() }, { id: 'carga-5', vendedor_id: 'vend04', produto_id: 'prod-2', quantidade: 15, data: new Date().toISOString() }],
   cargas_pendentes: [],
   // BLOCO 215: carga fiscal do vendedor (remessa 5949 / devolução 1949)
-  cargas_fiscal: [],
+  // BLOCO 245: 2 remessas da jornada do Rota 2 cobrindo TODA a van
+  // (prod-t1: 25+5=30 | prod-1: 10+10=20) — a NF 101 tem 18 dias (VENCIDA
+  // no prazo de 14) e a NF 102 tem 3 dias: o painel deve mostrar o banner
+  // vermelho do prazo vencido + badges VENCIDA/devolve em por remessa.
+  cargas_fiscal: [
+    {
+      id: 'cf-rem-101', vendedor_id: 'rota2user', vendedor_nome: 'Rota 2 Teste', tipo: 'REMESSA',
+      status: 'AUTORIZADA',
+      itens: [
+        { produtoId: 'prod-t1', nome: 'TESTE NF 01 — Doce A', quantidade: 25, valorUnitario: 1.0, unidade: 'UN' },
+        { produtoId: 'prod-1', nome: 'Palitinho Morango', quantidade: 10, valorUnitario: 2.39, unidade: 'UN' },
+      ],
+      valor_total: 25 * 1.0 + 10 * 2.39,
+      focus_ref: 'CARGA-rota2use-E2E101', payload: {}, nota_numero: '101', nota_serie: '1',
+      nota_chave: '41900123456789001556550010000001011111111101', nota_protocolo: '111001', pdf_url: '', xml_url: '',
+      erro: '', ref_remessa: '', chave_remessa: '', placa: 'ABC1D23', peso_kg: 120,
+      devolvida_em: null, data_autorizacao: new Date(Date.now() - 18 * 86400000).toISOString(),
+      criado_em: new Date(Date.now() - 18 * 86400000).toISOString(),
+    },
+    {
+      id: 'cf-rem-102', vendedor_id: 'rota2user', vendedor_nome: 'Rota 2 Teste', tipo: 'REMESSA',
+      status: 'AUTORIZADA',
+      itens: [
+        { produtoId: 'prod-t1', nome: 'TESTE NF 01 — Doce A', quantidade: 5, valorUnitario: 1.0, unidade: 'UN' },
+        { produtoId: 'prod-1', nome: 'Palitinho Morango', quantidade: 10, valorUnitario: 2.39, unidade: 'UN' },
+      ],
+      valor_total: 5 * 1.0 + 10 * 2.39,
+      focus_ref: 'CARGA-rota2use-E2E102', payload: {}, nota_numero: '102', nota_serie: '1',
+      nota_chave: '41900123456789001556550010000001022222222202', nota_protocolo: '111002', pdf_url: '', xml_url: '',
+      erro: '', ref_remessa: '', chave_remessa: '', placa: 'ABC1D23', peso_kg: 30,
+      devolvida_em: null, data_autorizacao: new Date(Date.now() - 3 * 86400000).toISOString(),
+      criado_em: new Date(Date.now() - 3 * 86400000).toISOString(),
+    },
+  ],
   system_messages: [],
   commissions: [],
   commission_payment_logs: [],

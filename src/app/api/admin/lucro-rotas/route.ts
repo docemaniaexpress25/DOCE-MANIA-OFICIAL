@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { isAdminSession } from '@/lib/session';
+// BLOCO 248: cache leve + ETag/304 — lucro por rota refaz vendas do mês +
+// itens em lotes + custos (dezenas de queries); com 5 min de TTL o polling
+// deixa de martelar o banco para recalcular o MESMO mês.
+import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve } from '@/lib/httpLeve';
 
 /**
  * BLOCO 79 — LUCRO POR ROTA (visao do admin)
@@ -107,6 +111,12 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const pMes = url.searchParams.get('mes') || '';
     const mes = RE_MES.test(pMes) ? pMes : mesCorrenteSP();
+
+    // BLOCO 248: cache por mês, 5 min — resposta idêntica a 99% dos polls.
+    const ck = chaveCache('lucro', 'admin', mes);
+    const hit = lerCacheLeve(ck);
+    if (hit) return respostaDoCacheLeve(req, hit);
+
     const { ini, fim } = janelaUTC(mes);
     const usaCongelado = await colunaCustoCongelado(getServiceClient());
 
@@ -244,7 +254,7 @@ export async function GET(req: NextRequest) {
       margem: T.fat > 0 ? +(((T.fat - T.custo) / T.fat) * 100).toFixed(1) : 0,
     };
 
-    return NextResponse.json({
+    return respostaLeve(req, ck, 300_000, {
       ok: true,
       mes,
       geradoEm: new Date().toISOString(),

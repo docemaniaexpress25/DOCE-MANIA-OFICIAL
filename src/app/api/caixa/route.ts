@@ -4,6 +4,10 @@ import { sessionFromRequest, isAdminSession } from '@/lib/session';
 import { registrarPagamentoCaixa, type CaixaMetodo, type CaixaOrigem } from '@/lib/caixaLedger';
 // BLOCO 118.3: caixa exclusivo do David (Rota 5) — casamento por nome server-side
 import { isDavidNome } from '@/lib/equipe';
+// BLOCO 248 (plano free do Supabase no limite): cache leve 45 s + ETag/304
+// — o polling do caixa para de refazer as mesmas queries e de rebaixar o
+// mesmo JSON a cada 20 s (log ingestion e egress do Supabase).
+import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
 
 /**
  * BLOCO 118 — CAIXA: FECHAMENTO PERSISTIDO + LEDGER DE PAGAMENTOS
@@ -165,6 +169,13 @@ export async function GET(req: NextRequest) {
 
   const supabase = getServiceClient();
   try {
+    // BLOCO 248: dentro da janela TTL responde da memória (0 queries no
+    // Supabase = 0 log ingestion) e, fora dela, devolve 304 quando nada
+    // mudou (payload não viaja = egress). Mutação (POST) invalida na hora.
+    const ck = chaveCache('cx', session.sub);
+    const hit = lerCacheLeve(ck);
+    if (hit) return respostaDoCacheLeve(req, hit);
+
     // Ledger do caixa ABERTO (fechamento_id null): à vista aberto + boletos
     // pendentes — boleto JÁ PAGO (pago_em preenchido) some da conferência (167).
     let { data: rows, error: rowsErr } = await openLedgerQuery(
@@ -338,7 +349,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 118 (fechamento de caixa).' }, { status: 503 });
     }
 
-    return NextResponse.json({
+    return respostaLeve(req, ck, 45_000, {
       ok: true,
       aberto: {
         desde: desdeISO,
@@ -400,6 +411,9 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const acao = String(body.acao || '').toUpperCase();
+    // BLOCO 248: qualquer mutação (REGISTRAR/EXCLUIR/REPASSE/FECHAR) derruba
+    // o cache leve — a próxima leitura do polling traz o estado novo na hora.
+    invalidarCacheLeve('cx|');
 
     // ---------------- REGISTRAR (ledger) ----------------
     if (acao === 'REGISTRAR') {

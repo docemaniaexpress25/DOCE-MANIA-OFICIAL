@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { isAdminSession } from '@/lib/session';
+// BLOCO 248: cache leve + ETag/304 (plano free do Supabase)
+import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve } from '@/lib/httpLeve';
 
 /**
  * GET /api/comprovantes            [ADMIN]
@@ -21,6 +23,12 @@ export async function GET(req: NextRequest) {
 
   try {
     const supabase = getServiceClient();
+
+    // BLOCO 248: cache leve 60 s + ETag/304 — a aba de comprovantes do admin
+    // pollen a cada 120 s (3 queries por rodada; com cache, quase zero).
+    const ck = chaveCache('comp', 'admin');
+    const hit = lerCacheLeve(ck);
+    if (hit) return respostaDoCacheLeve(req, hit);
 
     const { data: comps, error } = await supabase
       .from('payment_comprovantes')
@@ -62,7 +70,7 @@ export async function GET(req: NextRequest) {
     const pendentes = lista.filter((c: any) => c.status === 'PENDENTE');
     const revisados = lista.filter((c: any) => c.status !== 'PENDENTE');
 
-    return NextResponse.json({
+    return respostaLeve(req, ck, 60_000, {
       comprovantes: [...pendentes, ...revisados],
       pendentesCount: pendentes.length,
     });

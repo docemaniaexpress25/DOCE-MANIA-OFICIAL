@@ -53,7 +53,7 @@ export default function LucroRotas() {
     setLoading(true);
     setErro(null);
     try {
-      const res = await fetch(`/api/admin/lucro-rotas?mes=${m}`, { headers: authHeaders(), cache: 'no-store' });
+      const res = await fetch(`/api/admin/lucro-rotas?mes=${m}`, { headers: authHeaders() });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || `Erro ${res.status}`);
       setData(json);
@@ -66,9 +66,15 @@ export default function LucroRotas() {
   }, []);
 
   useEffect(() => { carregar(mes); }, [mes, carregar]);
-  // Ao vivo: refaz a conta a cada 60s enquanto a tela esta aberta
+  // Ao vivo: refaz a conta periodicamente enquanto a tela esta aberta.
+  // BLOCO 248 (plano free): 60s → 300s + pula aba oculta — a conta do mês
+  // muda devagar e o /api/admin/lucro-rotas agora tem cache leve de 5 min;
+  // o cálculo pesado (vendas+itens+custos) roda de verdade só de vez em quando.
   useEffect(() => {
-    const t = setInterval(() => { if (!loading) carregar(mes); }, 60_000);
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!loading) carregar(mes);
+    }, 300_000);
     return () => clearInterval(t);
   }, [mes, loading, carregar]);
 

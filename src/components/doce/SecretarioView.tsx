@@ -127,8 +127,10 @@ const SecretarioView: React.FC<{ user: User; showToast: (m: string, t?: 'success
   useEffect(() => {
     mounted.current = true;
     const t0 = setTimeout(() => load(), 0);
-    // EGRESS: 30s → 120s + pula quando o app esta em background
-    const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) load(true); }, 120_000);
+    // EGRESS/LOG (BLOCO 248, plano free): 120s → 240s + já pula background;
+    // com o cache leve 20s + ETag/304 no /api/pre-venda?fila=1 a rodada sem
+    // mudança não toca o banco.
+    const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) load(true); }, 240_000);
     const onFocus = () => load(true);
     window.addEventListener('focus', onFocus);
     return () => { mounted.current = false; clearTimeout(t0); clearInterval(t); window.removeEventListener('focus', onFocus); };

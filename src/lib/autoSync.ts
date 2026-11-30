@@ -25,17 +25,23 @@ import { executarSyncBoletos, type ResumoSync } from '@/lib/boletosSyncCore';
  * rodada LEVE (só boletos/parcelas, fatias pequenas e rotativas, cedendo a
  * vez à emissão) e a varredura pesada ficou no cron 3x/dia + botão do admin.
  *
- * Resultado pratico: o sync roda a CADA HORA enquanto o sistema esta em uso,
+ * Resultado pratico: o sync roda periodicamente enquanto o sistema esta em uso,
  * mais o cron diario da Vercel de madrugada e o webhook em tempo real. Com
  * o app aberto, o admin ve o aviso de baixa em minutos; se o callback do
- * Inter se perder, o auto-sync recupera no maximo em 1 hora.
+ * Inter se perder, o auto-sync recupera (janela abaixo).
+ *
+ * BLOCO 248 (plano free do Supabase no limite — egress 3.56/5 GB, log
+ * ingestion 0.90/1 GB): 60 → 120 MINUTOS. Cada rodada consulta o Inter e
+ * grava/lê boletos no Supabase (requests = logs); o webhook em tempo real
+ * e o cron 3x/dia continuam cobrindo a baixa, então dobrar a janela não
+ * atrasa nada que o dono perceba — só poupa metade das rodadas.
  *
  * O throttle fica em globalThis (por instancia serverless). O sync e
  * IDEMPOTENTE (venda PAGO nunca rebaixa), portanto instancias em paralelo
  * nao causam baixa duplicada — no pior caso consultam o Inter duas vezes.
  */
 
-const JANELA_MS = 60 * 60 * 1000; // 60 minutos entre rodadas
+const JANELA_MS = 2 * 60 * 60 * 1000; // BLOCO 248: 120 minutos entre rodadas
 
 export function agendarAutoSyncBoletos(): void {
   try {

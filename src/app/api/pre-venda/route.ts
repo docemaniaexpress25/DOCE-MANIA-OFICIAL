@@ -6,6 +6,10 @@ import { salvarFotoSupabase } from '@/lib/fotoStorage';
 import { sendPushToUser } from '@/lib/pushSender';
 import QRCode from 'qrcode';
 import { buildPixPayload, generateTxid, lerChavePixEntrega } from '@/lib/pix';
+// BLOCO 248: cache leve + ETag/304 — fila/rotas são polladas por 3 telas
+// (entregas, fila do secretario, fila do vendedor); sem cache eram dezenas
+// de queries PostgREST por minuto repetindo o MESMO payload do dia.
+import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
 // BLOCO 21: regra ÚNICA da comissão de pré-venda (compartilhada com /api/pre-venda/venda)
 import { comissaoPvDeItens, comissaoPeDeItens, COMISSAO_PV_DEFAULT, round2 } from '@/lib/comissaoPv';
 // BLOCO 118: caixa (fechamento) — dinheiro/pix recebido na entrega entra no ledger
@@ -487,7 +491,8 @@ async function pendentesDoDia(supabase: any, vendedorId?: string) {
 async function getRotaDeHoje(supabase: any, vendedorId: string) {
   const { data } = await supabase
     .from('entrega_rotas')
-    .select('*')
+    // BLOCO 248: colunas de verdade em vez de * (egress menor por leitura)
+    .select('id, data, status, total_paradas, criada_em, iniciada_em, concluida_em, vendedor_id')
     .eq('vendedor_id', vendedorId)
     .eq('data', todayStr())
     .maybeSingle();
@@ -1207,6 +1212,13 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const all = url.searchParams.get('all') === '1';
 
+    // BLOCO 248: cache leve 20 s por sessão+query + ETag/304. Mutação via
+    // POST invalida ('pv|') — a tela vê a mudança no próximo poll na hora;
+    // sem mudança, as queries nem chegam ao banco (log ingestion ↓↓).
+    const ck = chaveCache('pv', session.sub, url.search);
+    const hit = lerCacheLeve(ck);
+    if (hit) return respostaDoCacheLeve(req, hit);
+
     // Padrão da comissão de pre-venda (somente admin) — Bloco 23: fixo 5
     if (url.searchParams.get('config') === '1') {
       if (!isAdminSession(req)) return NextResponse.json({ error: 'Acesso restrito ao admin.' }, { status: 403 });
@@ -1273,7 +1285,7 @@ export async function GET(req: NextRequest) {
           });
         }
       }
-      return NextResponse.json(fila);
+      return respostaLeve(req, ck, 20_000, fila);
     }
 
     if (all) {
@@ -1284,20 +1296,21 @@ export async function GET(req: NextRequest) {
       }
       const { data: rotas } = await supabase
         .from('entrega_rotas')
-        .select('*')
+        // BLOCO 248: colunas de verdade em vez de * (egress menor por poll)
+        .select('id, data, status, total_paradas, criada_em, iniciada_em, concluida_em, vendedor_id')
         .eq('data', todayStr())
         .order('criada_em', { ascending: true });
       const resumo: any[] = [];
       for (const r of rotas || []) resumo.push(await routeSummary(supabase, r));
       const pendentes = await pendentesDoDia(supabase);
-      return NextResponse.json({ hoje: todayStr(), rotas: resumo, pendentes });
+      return respostaLeve(req, ck, 20_000, { hoje: todayStr(), rotas: resumo, pendentes });
     }
 
     const rota = await getRotaDeHoje(supabase, session.sub);
     const pendentes = await pendentesDoDia(supabase, session.sub);
-    if (!rota) return NextResponse.json({ hoje: todayStr(), rota: null, paradas: [], pendentes });
+    if (!rota) return respostaLeve(req, ck, 20_000, { hoje: todayStr(), rota: null, paradas: [], pendentes });
     const resumo = await routeSummary(supabase, rota);
-    return NextResponse.json({ hoje: todayStr(), ...resumo, pendentes });
+    return respostaLeve(req, ck, 20_000, { hoje: todayStr(), ...resumo, pendentes });
   } catch (e: any) {
     console.error('[api/pre-venda][GET] erro:', e?.message);
     return NextResponse.json({ error: 'Erro ao carregar entregas.' }, { status: 500 });
@@ -1325,6 +1338,10 @@ export async function POST(req: NextRequest) {
     const lng = typeof body.lng === 'number' ? body.lng : null;
     const supabase = getServiceClient();
     const userId = session.sub;
+    // BLOCO 248: toda mutação de entrega (GERAR_ROTA, MARCAR, FOTO, PIX,
+    // FECHAR_CAIXA etc.) invalida o cache leve da fila — o próximo poll
+    // das 3 telas já nasce fresco.
+    invalidarCacheLeve('pv|');
 
     // ---------- GERAR_ROTA: finaliza o dia de pre-venda e monta a rota ----------
     if (acao === 'GERAR_ROTA') {

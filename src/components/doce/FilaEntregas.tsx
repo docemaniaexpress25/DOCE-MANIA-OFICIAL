@@ -748,8 +748,10 @@ export const FilaEntregas: React.FC<{ user: User; showToast: (m: string, t?: 'su
   useEffect(() => {
     mounted.current = true;
     const t0 = setTimeout(() => loadRef.current(), 0);
-    // EGRESS: 45s → 120s + pula quando o app esta em background
-    const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) loadRef.current(true); }, 120_000);
+    // EGRESS/LOG (BLOCO 248, plano free): 120s → 240s + já pula background;
+    // com o cache leve 20s + ETag/304 no /api/pre-venda a rodada sem mudança
+    // não toca o banco nem rebaixa payload.
+    const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) loadRef.current(true); }, 240_000);
     const onFocus = () => loadRef.current(true);
     window.addEventListener('focus', onFocus);
     return () => { mounted.current = false; clearTimeout(t0); clearInterval(t); if (ordemTimerRef.current) clearTimeout(ordemTimerRef.current); window.removeEventListener('focus', onFocus); };

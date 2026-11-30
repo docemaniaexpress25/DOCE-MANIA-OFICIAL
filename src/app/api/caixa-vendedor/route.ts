@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest, isAdminSession } from '@/lib/session';
 import { registrarPagamentoCaixa, type CaixaMetodo } from '@/lib/caixaLedger';
+// BLOCO 248: cache leve + ETag/304 para o polling não queimar o plano free
+import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
 
 /**
  * BLOCO 246 — CAIXA POR VENDEDOR (pedido do dono, 29/11/2026):
@@ -222,6 +224,12 @@ export async function GET(req: NextRequest) {
     const probeRep = await supabase.from('caixa_repasses_vendedor').select('id').limit(1);
     const repassesSqlOk = !probeRep.error;
 
+    // BLOCO 248: cache leve 45 s + ETag/304 — mesmo escudo do /api/caixa
+    // contra o polling de 20 s (log ingestion + egress do plano free).
+    const ck = chaveCache('cxv', session.sub, url.searchParams.get('vendedorId') || '');
+    const hit = lerCacheLeve(ck);
+    if (hit) return respostaDoCacheLeve(req, hit);
+
     // Lista de vendedores (seletor do admin/secretario)
     const carregarVendedores = async (): Promise<any[]> => {
       const { data: vs } = await supabase
@@ -239,7 +247,7 @@ export async function GET(req: NextRequest) {
       // e o front escolhe — em vez de 400 na cara do usuário.
       if (alvo.status === 400 && session.perfil !== 'VENDEDOR') {
         const vendedores = await carregarVendedores();
-        return NextResponse.json({
+        return respostaLeve(req, ck, 45_000, {
           ok: true,
           precisaEscolher: true,
           sql246Ok,
@@ -464,7 +472,7 @@ export async function GET(req: NextRequest) {
       reciboNumero: (p as any).recibo_numero ? Number((p as any).recibo_numero) : null,
     });
 
-    return NextResponse.json({
+    return respostaLeve(req, ck, 45_000, {
       ok: true,
       precisaEscolher: false,
       sql246Ok,
@@ -503,6 +511,9 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const acao = String(body.acao || '').toUpperCase();
+    // BLOCO 248: mutação do caixa do vendedor derruba o cache (GET e o do
+    // /api/caixa não se misturam — prefixos distintos cxv| e cx|).
+    invalidarCacheLeve('cxv|');
 
     // ---------------- REGISTRAR (recebido na rua) ----------------
     if (acao === 'REGISTRAR') {

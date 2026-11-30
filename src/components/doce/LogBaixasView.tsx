@@ -121,7 +121,9 @@ const LogBaixasView: React.FC<LogBaixasViewProps> = ({ showToast }) => {
     if (!silencioso) setCarregando(true);
     setErro(null);
     try {
-      const res = await fetch('/api/log-baixas', { headers: { ...authHeaders() }, cache: 'no-store' });
+      // BLOCO 248: sem cache:'no-store' — com o ETag do /api/log-baixas o
+      // browser revalida e recebe 304 sem corpo quando nada mudou (egress ↓).
+      const res = await fetch('/api/log-baixas', { headers: { ...authHeaders() } });
       let data: Record<string, unknown> | null = null;
       try { data = await res.json(); } catch { throw new Error(`Erro ${res.status} no servidor`); }
       if (!res.ok || !data?.ok) throw new Error(String(data?.error || data?.erro || `HTTP ${res.status}`));
@@ -136,9 +138,14 @@ const LogBaixasView: React.FC<LogBaixasViewProps> = ({ showToast }) => {
 
   useEffect(() => { void carregar(); }, [carregar]);
 
-  // Auto-refresh 60 s (silencioso — tela sempre fresca sem piscar).
+  // Auto-refresh (silencioso — tela sempre fresca sem piscar).
+  // BLOCO 248 (plano free): 60s → 300s + pula aba oculta; com o cache leve
+  // de 120 s no servidor, uma rodada de verdade acontece no máximo a cada 2 min.
   useEffect(() => {
-    const iv = setInterval(() => { void carregar(true); }, 60000);
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void carregar(true);
+    }, 300_000);
     return () => clearInterval(iv);
   }, [carregar]);
 

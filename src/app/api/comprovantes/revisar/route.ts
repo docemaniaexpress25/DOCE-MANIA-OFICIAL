@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { isAdminSession } from '@/lib/session';
+// BLOCO 248: revisar muda lista de comprovantes e lucro — caches invalidados
+import { invalidarCacheLeve } from '@/lib/httpLeve';
 // BLOCO 118.3 (regra do dono): comprovante do portal é pagamento de conta a
 // receber (venda a prazo) — NÃO entra no caixa (a tela mostra só À VISTA).
 
@@ -29,6 +31,10 @@ export async function POST(req: NextRequest) {
     const id = String(body?.id || '');
     const acao = String(body?.acao || '').toUpperCase();
     const reviewNote = String(body?.reviewNote || '').slice(0, 200) || null;
+    // BLOCO 248: CONFIRMAR/REJEITAR muda a lista (comp|) e o status de
+    // pagamento das vendas (lucro|) — derruba os dois caches leves.
+    invalidarCacheLeve('comp|');
+    invalidarCacheLeve('lucro|');
 
     if (!id || !['CONFIRMAR', 'REJEITAR'].includes(acao)) {
       return NextResponse.json({ error: 'Parametros invalidos.' }, { status: 400 });

@@ -274,11 +274,14 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
     }
   }, [eVendedor, vendedorSel, carregar]);
 
-  // BLOCO 167 ("o caixa deve sempre atualizar"): polling 20s + voltar pra aba
+  // BLOCO 167 ("o caixa deve sempre atualizar"): polling + voltar pra aba.
+  // BLOCO 248 (plano free): 20s → 60s + pula com a aba em background; com o
+  // cache leve 45s + ETag/304 do /api/caixa-vendedor a rodada custa quase zero.
   useEffect(() => {
     const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (eVendedor || vendedorSel) void carregar(true, eVendedor ? undefined : vendedorSel);
-    }, 20_000);
+    }, 60_000);
     const aoVoltar = () => {
       if (document.visibilityState === 'visible' && (eVendedor || vendedorSel)) {
         void carregar(true, eVendedor ? undefined : vendedorSel);

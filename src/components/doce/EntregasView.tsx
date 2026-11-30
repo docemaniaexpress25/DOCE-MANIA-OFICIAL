@@ -169,8 +169,13 @@ const EntregasView: React.FC<{ user: User; showToast: (m: string, t?: 'success' 
     mounted.current = true;
     // defer: evita setState sincrono dentro do effect (lint)
     const t0 = setTimeout(() => loadRef.current(), 0);
-    const t = setInterval(() => loadRef.current(true), 60_000);
-    return () => { mounted.current = false; clearTimeout(t0); clearInterval(t); };
+    // BLOCO 248 (plano free): 60s → 120s + só polla com a aba visível (ao
+    // voltar o focus/visibility recarrega) — com o cache leve 20s + ETag/304
+    // no /api/pre-venda a rodada sem mudança não toca o banco.
+    const t = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) loadRef.current(true); }, 120_000);
+    const onFocus = () => loadRef.current(true);
+    window.addEventListener('focus', onFocus);
+    return () => { mounted.current = false; clearTimeout(t0); clearInterval(t); window.removeEventListener('focus', onFocus); };
   }, []);
 
   async function acao(body: any, okMsg: string) {

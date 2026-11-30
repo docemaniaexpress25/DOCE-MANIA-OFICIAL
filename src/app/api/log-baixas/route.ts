@@ -3,6 +3,8 @@ import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/s
 import { sessionFromRequest } from '@/lib/session';
 import { hasBoletoColumns } from '@/lib/serverSchema';
 import { agendarAutoSyncBoletos } from '@/lib/autoSync';
+// BLOCO 248: cache leve + ETag/304 (plano free do Supabase)
+import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve } from '@/lib/httpLeve';
 
 /**
  * BLOCO 221 — LOG DE BAIXAS (o dono pediu: "quero o log de baixas facil de
@@ -44,6 +46,13 @@ export async function GET(req: NextRequest) {
 
   // Auto-sync horario: abrir o Log conta como "uso do sistema" (after()).
   agendarAutoSyncBoletos();
+
+  // BLOCO 248: cache leve 120 s + ETag/304 — o log de baixas tem o polling
+  // mais pesado do admin (baixas + nomes + eventos + resumo); sem cache eram
+  // 4+ queries PostgREST por minuto para devolver sempre o mesmo payload.
+  const ck = chaveCache('lb', session.sub);
+  const hit = lerCacheLeve(ck);
+  if (hit) return respostaDoCacheLeve(req, hit);
 
   const db = getServiceClient();
   const agora = new Date();
@@ -122,7 +131,7 @@ export async function GET(req: NextRequest) {
   const trinta = soma(t => t >= corte30.getTime());
   const total = (lista: Array<Record<string, unknown>>) => lista.reduce((acc, b) => acc + (Number(b.valor_total) || 0), 0);
 
-  return NextResponse.json({
+  return respostaLeve(req, ck, 120_000, {
     ok: true,
     agora: agora.toISOString(),
     resumo: {

@@ -267,10 +267,17 @@ const CaixaFechamento: React.FC<CaixaFechamentoProps> = ({ user, showToast }) =>
 
   useEffect(() => { carregar(); }, [carregar]);
 
-  // BLOCO 167 ("o caixa deve sempre atualizar"): polling silencioso a cada 20s
-  // + refresh imediato quando o usuário volta para a aba/tela.
+  // BLOCO 167 ("o caixa deve sempre atualizar"): polling silencioso.
+  // BLOCO 248 (plano free do Supabase no limite): 20s → 60s + pula o poll
+  // com a aba em background (o refresh imediato ao voltar continua — a tela
+  // segue "sempre atualizada" para quem está olhando, com 1/3 das rodadas).
+  // Com o cache leve de 45s + ETag/304 no /api/caixa, cada rodada custa 0
+  // query quando nada mudou e 0 payload quando o ETag bate.
   useEffect(() => {
-    const id = setInterval(() => { void carregar(true); }, 20_000);
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void carregar(true);
+    }, 60_000);
     const aoVoltar = () => { if (document.visibilityState === 'visible') void carregar(true); };
     document.addEventListener('visibilitychange', aoVoltar);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', aoVoltar); };

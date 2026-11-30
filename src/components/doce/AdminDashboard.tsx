@@ -825,7 +825,7 @@ ${remessaBloco}
   const carregarNotifServidorRef = useRef<() => void>(() => {});
   const carregarNotifServidor = useCallback(async () => {
     try {
-      const res = await fetch('/api/notificacoes', { headers: { ...authHeaders() }, cache: 'no-store' });
+      const res = await fetch('/api/notificacoes', { headers: { ...authHeaders() } });
       if (!res.ok) return; // 503 = SQL 221 pendente; 403 = perfil sem avisos
       const d = await res.json().catch(() => null);
       if (!d?.ok) return;
@@ -843,7 +843,13 @@ ${remessaBloco}
   carregarNotifServidorRef.current = () => { void carregarNotifServidor(); };
   useEffect(() => {
     void carregarNotifServidor();
-    const iv = setInterval(() => { void carregarNotifServidor(); }, 60000);
+    // BLOCO 248 (plano free do Supabase no limite): 60s → 180s — o sino com
+    // cache leve 60s + ETag no /api/notificacoes continua praticamente em
+    // tempo real (realtime + som cobrem o resto) com 1/3 das rodadas.
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void carregarNotifServidor();
+    }, 180_000);
     return () => clearInterval(iv);
   }, [carregarNotifServidor]);
 

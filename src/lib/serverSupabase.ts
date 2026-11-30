@@ -90,7 +90,14 @@ export async function devBridge(req: Request): Promise<NextResponse | null> {
       cache: 'no-store',
     });
     const text = await r.text();
-    return new NextResponse(text, { status: r.status, headers: { 'content-type': 'application/json' } });
+    // BLOCO 248: repassa tambem ETag/Cache-Control — assim o preview local
+    // (que vive atrás da ponte) aproveita o 304 do polling igual à produção.
+    const saida: Record<string, string> = { 'content-type': 'application/json' };
+    const etag = r.headers.get('etag');
+    if (etag) saida['etag'] = etag;
+    const cc = r.headers.get('cache-control');
+    if (cc) saida['cache-control'] = cc;
+    return new NextResponse(text, { status: r.status, headers: saida });
   } catch {
     return null; // ponte indisponivel -> a rota segue o caminho normal (503)
   }

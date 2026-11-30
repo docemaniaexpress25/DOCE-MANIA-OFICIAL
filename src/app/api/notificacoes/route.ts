@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest } from '@/lib/session';
 import { agendarAutoSyncBoletos } from '@/lib/autoSync';
+// BLOCO 248: cache leve + ETag/304 — o sino do admin pollen a cada 60 s;
+// dentro do TTL responde da memória e fora dele só rebaixa quando mudou.
+import { chaveCache, lerCacheLeve, respostaDoCacheLeve, respostaLeve, invalidarCacheLeve } from '@/lib/httpLeve';
 
 /**
  * BLOCO 221 — AVISOS DE BAIXA PARA OS ADMINS (sino do app).
@@ -48,6 +51,11 @@ export async function GET(req: NextRequest) {
   // Auto-sync horario dispara junto (nao atrasa a resposta — roda via after()).
   agendarAutoSyncBoletos();
 
+  // BLOCO 248: cache leve 60 s + ETag/304 (payload do sino quase nunca muda).
+  const ck = chaveCache('notif', session.sub);
+  const hit = lerCacheLeve(ck);
+  if (hit) return respostaDoCacheLeve(req, hit);
+
   const db = getServiceClient();
   const { data, error } = await db
     .from('notificacoes')
@@ -66,7 +74,7 @@ export async function GET(req: NextRequest) {
   }
 
   const itens = (data || []) as Record<string, unknown>[];
-  return NextResponse.json({
+  return respostaLeve(req, ck, 60_000, {
     ok: true,
     naoLidas: itens.filter(n => !n.lida).length,
     itens: itens.map(n => ({
@@ -97,6 +105,8 @@ export async function POST(req: NextRequest) {
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const acao = String(body.acao || 'ler_todas');
+  // BLOCO 248: marcar como lidas muda o badge — cache do sino invalidado.
+  invalidarCacheLeve('notif|');
   if (acao !== 'ler_todas') {
     return NextResponse.json({ ok: false, error: 'Acao desconhecida.' }, { status: 400 });
   }

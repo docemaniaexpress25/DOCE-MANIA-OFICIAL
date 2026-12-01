@@ -735,10 +735,14 @@ export function montarNotaEspecial(input: NotaEspecialInput, ctx: CtxNotaEspecia
 
   // ---- informações complementares (motivo + carimbo — nunca silencioso) ----
   const infoDono = String(input.informacoes || '').trim();
-  const auto = `Nota ${preset.label} emitida manualmente pelo app Doce Mania em ${carimbo()}. Pagamento: ${labelFormaPagamento(forma.forma)}.`;
+  const auto = `${preset.label} emitida manualmente pelo app Doce Mania em ${carimbo()}. Pagamento: ${labelFormaPagamento(forma.forma)}.`;
+  // BLOCO 258 — limite sobe 500 -> 1500: a caracterização fiscal da carga
+  // (mercadoria EM TRÂNSITO com INTENÇÃO DE VENDA) é longa e o limite do XML
+  // infCpl da NF-e 4.00 é 5000 caracteres — 1500 cabe com folga e nunca corta
+  // o carimbo do app.
   payload.informacoes_adicionais_contribuinte = normalizaTexto(
     infoDono ? `${infoDono} — ${auto}` : auto,
-    500,
+    1500,
   );
 
   return { payload, valorProdutos, descontoTotal, valorTotal, icmsDestacado, icmsEstimado, cfopsAjustados };

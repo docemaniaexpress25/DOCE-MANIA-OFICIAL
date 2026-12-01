@@ -123,33 +123,46 @@ export interface EmitenteCargaFiscal {
   cep?: string;
 }
 
-/** Texto que sobe na NF-e de remessa (informações complementares). */
+/** Texto que sobe na NF-e de remessa (informações complementares).
+ *  BLOCO 258 — pedido do dono: deixar CLARO que é mercadoria em trânsito com
+ *  intenção de venda, em conformidade com a lei/normas (caracterização fiscal
+ *  da remessa ambulante: sai SEM PAGAMENTO e a venda real sai por NF-e no
+ *  ato, com o tributo recolhido então). */
 export function informacoesRemessaCarga(opts: {
   vendedor: string;
   dias: number;
   placa?: string;
   pesoKg?: number;
+  uf?: string;
 }): string {
   const veiculo = opts.placa
     ? ` Veículo: placa ${opts.placa}${opts.pesoKg && opts.pesoKg > 0 ? `, peso bruto da carga ${opts.pesoKg.toFixed(2)} kg` : ''}.`
     : '';
+  const uf = (opts.uf || '').toUpperCase().slice(0, 2);
   return (
-    `Remessa para venda ambulante — carga do vendedor ${opts.vendedor || '(vendedor)'} ` +
-    `para venda a pronta entrega no período de ${opts.dias} dia(s).` +
-    veiculo +
-    ' As vendas serão emitidas por NF-e (CFOP 5102) pelo próprio emitente. ' +
-    'O remanescente não vendido retorna ao estabelecimento por NF-e de devolução (CFOP 1949) referenciando esta nota. ' +
-    `Devolução do remanescente em até ${PRAZO_DEVOLUCAO_DIAS} dias da emissão (regime especial); ` +
-    `após esse prazo, devolver e emitir nova remessa para a carga que continuar em circulação.`
+    `REMESSA PARA VENDA AMBULANTE (CFOP 5949): mercadoria EM TRÂNSITO, na posse do vendedor ${opts.vendedor || '(vendedor)'}, ` +
+    `COM INTENÇÃO DE VENDA a pronta entrega no período de ${opts.dias} dia(s). ` +
+    'Este documento NÃO é venda: saída SEM PAGAMENTO (tPag 90); cada venda efetivada será emitida na hora por NF-e (CFOP 5102) pelo próprio emitente, ' +
+    'com o recolhimento dos tributos incidentes conforme a LC 123/2006 (Simples Nacional). ' +
+    'O remanescente não vendido retorna ao estabelecimento por NF-e de ENTRADA (CFOP 1949) referenciando esta nota, em até ' +
+    `${PRAZO_DEVOLUCAO_DIAS} dias da emissão; após esse prazo, a carga será devolvida e nova remessa será emitida para a mercadoria que continuar em circulação. ` +
+    `Operação em conformidade com a legislação tributária vigente e as normas da SEFAZ${uf ? ' ' + uf : ''}.` +
+    veiculo
   );
 }
 
-/** Texto da devolução (referencia a remessa por número/chave). */
-export function informacoesDevolucaoCarga(vendedor: string, remessaNumero: string): string {
+/** Texto da devolução (referencia a remessa por número/chave).
+ *  BLOCO 258 — caracterização: mercadoria EM TRÂNSITO COM INTENÇÃO DE VENDA
+ *  que não foi vendida; retorna SEM operação de compra/venda neste ato. */
+export function informacoesDevolucaoCarga(vendedor: string, remessaNumero: string, uf?: string): string {
+  const ufUp = (uf || '').toUpperCase().slice(0, 2);
   return (
-    `Devolução do remanescente não vendido da remessa para venda ambulante ` +
-    `(NF-e nº ${remessaNumero || '—'}) da carga do vendedor ${vendedor || '(vendedor)'}. ` +
-    'Mercadoria retorna ao estoque do emitente.'
+    `DEVOLUÇÃO DE REMESSA PARA VENDA AMBULANTE (CFOP 1949 — entrada própria): mercadoria que estava EM TRÂNSITO ` +
+    `na posse do vendedor ${vendedor || '(vendedor)'} COM INTENÇÃO DE VENDA e NÃO foi vendida; ` +
+    'retorna ao estabelecimento do emitente SEM operação de compra ou venda neste ato (sem pagamento — tPag 90). ' +
+    `Referencia a NF-e de remessa nº ${remessaNumero || '—'}, da mesma carga. ` +
+    `Documento de entrada emitido pela própria empresa em conformidade com a legislação tributária vigente e as normas da SEFAZ${ufUp ? ' ' + ufUp : ''}; ` +
+    'a mercadoria retorna ao estoque do emitente para venda futura.'
   );
 }
 
@@ -201,7 +214,7 @@ export function montarInputRemessaCarga(opts: {
     destinatario: destinatarioDaEmpresa(opts.emitente),
     itens: itensParaNota(opts.itens, CFOP_REMESSA, '900'),
     pagamentoForma: '90', // SEM PAGAMENTO (tPag 90) — remessa não é venda
-    informacoes: informacoesRemessaCarga({ vendedor: opts.vendedor, dias: opts.dias, placa: opts.placa, pesoKg: opts.pesoKg }),
+    informacoes: informacoesRemessaCarga({ vendedor: opts.vendedor, dias: opts.dias, placa: opts.placa, pesoKg: opts.pesoKg, uf: opts.emitente?.uf }),
   };
 }
 
@@ -228,7 +241,7 @@ export function montarInputDevolucaoCarga(opts: {
     itens: itensParaNota(opts.itens, CFOP_DEVOLUCAO_REMESSA, '900'),
     pagamentoForma: '90',
     ...(opts.remessaChave ? { refNfe: opts.remessaChave } : {}),
-    informacoes: informacoesDevolucaoCarga(opts.vendedor, opts.remessaNumero),
+    informacoes: informacoesDevolucaoCarga(opts.vendedor, opts.remessaNumero, opts.emitente?.uf),
   };
 }
 

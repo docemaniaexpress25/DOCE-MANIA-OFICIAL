@@ -328,6 +328,25 @@ export interface FocusDestinatarioV2 {
   telefone?: string;
 }
 
+/**
+ * BLOCO 256 — NOTA REFERENCIADA (doc oficial campos.focusnfe.com.br/nfe/
+ * NotaFiscalXML.html — busca "notas_referenciadas"): Coleção[0-500] onde
+ * CADA ITEM é um OBJETO; para referência por chave o campo é `chave_nfe`
+ * (44 dígitos → Tag XML refNFe). Também aceita referência por dados da nota
+ * modelo 1 (uf/mes/cnpj/modelo/serie/numero) — o app usa só chave_nfe.
+ * ENVIAR STRING CRUA no array derruba a emissão com
+ * "ArgumentError: cannot fill_with a NFe::NFe40::NotaReferenciadaXML".
+ */
+export interface FocusNotaReferenciadaV2 {
+  chave_nfe?: string; // 44 dígitos (tag refNFe); se o código vier zerado a Focus preenche refNFeSig
+  uf?: string;        // cUF — referência por dados (nota modelo 1)
+  mes?: string;       // AAMM
+  cnpj?: string;      // CNPJ do emitente da nota referenciada
+  modelo?: number;    // mod
+  serie?: number;
+  numero?: number;
+}
+
 export interface FocusNfePayloadV2 {
   natureza_operacao: string;
   data_emissao: string;            // ISO com timezone (NFC-e: max 5 min atras)
@@ -369,6 +388,8 @@ export interface FocusNfePayloadV2 {
   valor_total?: number;
   items: FocusItemV2[];
   formas_pagamento?: FocusFormaPagamento[];
+  /** BLOCO 256 — devolução/remessa: Coleção de OBJETOS { chave_nfe }. */
+  notas_referenciadas?: FocusNotaReferenciadaV2[];
   informacoes_adicionais_contribuinte?: string;
 }
 

@@ -47,7 +47,11 @@
  *    consultar_nfe.md) — vPag sai 0 quando "90".
  *
  *  - Nota referenciada (devolução): chave de 44 dígitos opcional vai em
- *    `notas_referenciadas` (campo do payload normalizado da v2.0). O motor
+ *    `notas_referenciadas` — BLOCO 256: Coleção[0-500] de OBJETOS
+ *    { chave_nfe: "44 dígitos" } (doc campos.focusnfe.com.br NotaFiscalXML,
+ *    tag XML refNFe). Enviar STRING crua derruba a emissão com
+ *    "ArgumentError: cannot fill_with a NFe::NFe40::NotaReferenciadaXML".
+ *    O motor
  *    DECODIFICA a chave (cUF posição 1-2 / modelo posição 21-22) e avisa
  *    quando a nota original é NFC-e (65) ou foi emitida em UF diferente da
  *    do destinatário (fornecedor) — confere antes de gastar a emissão.
@@ -707,11 +711,19 @@ export function montarNotaEspecial(input: NotaEspecialInput, ctx: CtxNotaEspecia
   }
 
   // ---- nota(s) referenciada(s) (devolução; BLOCO 216 aceita VÁRIAS remessas) ----
+  // BLOCO 256 — FORMATO OFICIAL (doc campos.focusnfe.com.br/nfe/NotaFiscalXML.html):
+  // `notas_referenciadas` é Coleção[0-500] e cada item é um OBJETO com
+  // `chave_nfe` (44 dígitos → Tag XML refNFe). Era enviado como LISTA DE
+  // STRINGS — o mapper Ruby da Focus tentava preencher o objeto XML
+  // NFe::NFe40::NotaReferenciadaXML com uma String crua e abortava:
+  // "ArgumentError: cannot fill_with a NFe::NFe40::NotaReferenciadaXML with a
+  //  4326...:String" — exatamente o erro que travou a devolução da carga do
+  // vendedor (NF-e de entrada 1949 nunca chegava a ser montada).
   const refs = [soDigitos(input.refNfe), ...(input.refNfeExtras || []).map(r => soDigitos(r))]
     .filter(r => r.length === 44);
   if (refs.length > 0) {
     const unicas = Array.from(new Set(refs));
-    (payload as unknown as Record<string, unknown>).notas_referenciadas = unicas;
+    payload.notas_referenciadas = unicas.map(chave => ({ chave_nfe: chave }));
   }
 
   // ---- informações complementares (motivo + carimbo — nunca silencioso) ----

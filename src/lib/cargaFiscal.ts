@@ -20,7 +20,8 @@
  *  - No RETORNO, o que não vendeu volta com NF-e de ENTRADA própria:
  *    natureza "DEVOLUÇÃO DE REMESSA PARA VENDA AMBULANTE", CFOP 1949
  *    (2949 fora do estado), finalidade 4 (devolução/retorno), SEM PAGAMENTO,
- *    REFERENCIANDO a chave da NF-e de remessa (notas_referenciadas).
+ *    REFERENCIANDO a chave da NF-e de remessa (notas_referenciadas —
+ *    BLOCO 256: lista de OBJETOS { chave_nfe }, nunca string crua).
  *  - Fechamento fiscal da jornada: remessa (50 cx) − vendas (NF-e 5102) =
  *    devolução (49 cx). O estoque do app fecha pela mecânica própria (a venda
  *    baixa o estoque_principal no ato e a devolução mecânica devolve a carga).

@@ -24,9 +24,8 @@ import { categoryService } from '@/services/categoryService';
 import { supabase } from '@/lib/supabaseClient';
 import { loadLocalState, saveLocalState, DailyRouteState } from '@/utils/persistence';
 import { pushService } from '@/services/pushNotificationService';
-// BLOCO 118.3 (regra do dono): o CAIXA é EXCLUSIVO do David (Rota 5) — os
-// demais vendedores ganham comissão e não têm caixa.
-import { isDavidVendedor } from '@/lib/equipe';
+// BLOCO 254: o import de isDavidVendedor saiu junto com o POST do caixa antigo
+// — o caixa por vendedor (trigger SQL 252) é a única fonte, sem exceção de rota.
 
 const getTodayDateString = () => {
   const now = new Date();
@@ -779,40 +778,13 @@ const App: React.FC = () => {
       const res = await saleService.insertSale(saleData);
       if (res) {
         fetchTransactionalData();
-        // BLOCO 118.3 — CAIXA (regra do dono): o caixa é EXCLUSIVO do David
-        // (Rota 5) e só recebe À VISTA. Venda à vista (dinheiro/pix) do David
-        // entra no ledger do Fechamento de Caixa na hora; dos DEMAIS vendedores
-        // NÃO entra (a compensação deles é comissão). Best-effort: nunca trava.
-        // BLOCO 165 (16/11/2026): a FONTE PRINCIPAL do ledger agora é a TRIGGER
-        // SQL trg_caixa_david_sales (sql/bloco165) — grava direto no banco a
-        // todo INSERT/UPDATE de venda do David (à vista PAGO OU a prazo =
-        // BOLETO, regra nova do dono). Causa raiz do caixa zerado desde 13/11:
-        // este POST client-side dependia da SESSÃO HTTP do vendedor (JWT 7d)
-        // e engolia o erro em silêncio — sessão expirada = venda grava (RPC
-        // anon) mas caixa não. A trigger é à prova disso; este POST segue
-        // como redundância (idempotência por sale_id+metodo+valor — nunca
-        // duplica com a trigger).
-        try {
-          const metodoCaixa = String(saleData.metodoPagamento || '').toUpperCase();
-          const pagoCaixa = String(saleData.statusPagamento || 'PAGO').toUpperCase();
-          if (isDavidVendedor(currentUser as any) && (metodoCaixa === 'DINHEIRO' || metodoCaixa === 'PIX') && pagoCaixa === 'PAGO') {
-            const { authHeaders } = await import('@/services/userService');
-            fetch('/api/caixa', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', ...authHeaders() },
-              body: JSON.stringify({
-                acao: 'REGISTRAR',
-                origem: 'VENDA',
-                saleId: res.id || null,
-                metodo: metodoCaixa,
-                valor: Number(saleData.valorTotal || 0),
-                cliente: (clients || []).find((c: any) => c.id === saleData.clientId)?.nomeFantasia || null,
-                vendedor: currentUser?.nome || null,
-                detalhe: saleData.detalhePagamento ? String(saleData.detalhePagamento).slice(-200) : null,
-              }),
-            }).catch(() => {});
-          }
-        } catch { /* caixa nunca trava a venda */ }
+        // BLOCO 254 — CAIXA UNIFICADO: o POST redundante ao caixa antigo do
+        // David (/api/caixa REGISTRAR, blocos 118.3/165) saiu daqui. A ÚNICA
+        // fonte do caixa agora é a TRIGGER SQL trg_caixa_vendedor_sales
+        // (sql/bloco252_caixa_vendedor_pronta_entrega.sql), que grava no
+        // caixa por vendedor SOMENTE venda à vista de PRONTA ENTREGA recebida
+        // na hora em DINHEIRO ou PIX — para TODOS os vendedores, David
+        // incluso, na mesma tela (CaixaVendedorView).
         // Som de caixa registradora + haptics ao vender
         const { sounds } = await import('@/utils/sound');
         sounds.kaChing();

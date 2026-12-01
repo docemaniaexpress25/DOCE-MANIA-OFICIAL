@@ -7,24 +7,23 @@ import ConfirmModal from '@/components/doce/ConfirmModal';
 import { valorPorExtenso } from '@/lib/extenso';
 
 /**
- * BLOCO 252 — CAIXA DO VENDEDOR: EXCLUSIVO PRONTA ENTREGA (regra reforçada
- * pelo dono, 30/11/2026):
+ * BLOCO 254 — CAIXA UNIFICADO (esta é A tela de caixa do app, sem outra):
+ * o dono: "tela caixa do David e caixa dos vendedores devem ser a mesma tela
+ * pq são funções iguais... lembre somente a vista dinheiro e Pix e se for
+ * venda pronta entrega."
+ *   - A tela exclusiva do David (CaixaFechamento) SAIU do app — o David é só
+ *     mais um vendedor no filtro; vendedor logado vê o próprio caixa.
+ *   - REGRA ÚNICA (252): ENTRA apenas venda à vista de PRONTA ENTREGA
+ *     recebida na hora em DINHEIRO ou PIX; NÃO entra a prazo (boleto),
+ *     pré-venda nem depósito.
+ *   - ADMIN: filtro de vendedores (cards) -> caixa do vendedor -> FECHAR por
+ *     período: recibo de entrega numerado abre sozinho e os contadores ZERAM.
+ *   - Cada lançamento tem RECIBO individual (toque na linha).
+ *
+ * BLOCO 252 — CAIXA DO VENDEDOR: EXCLUSIVO PRONTA ENTREGA (regra do dono):
  *   "o caixa do vendedor deve ser EXCLUSIVO de vendas a pronta entrega!
  *    tela caixa do vendedor apenas pronta entrega! venda a vista recebidas
  *    na hora da venda, dinheiro e pix!"
- *
- * REGRA (v3 — substitui o 251):
- *   - ENTRA: venda à vista de PRONTA ENTREGA (tipo_venda = 'PRONTA') paga
- *     NA HORA em DINHEIRO ou PIX.
- *   - NÃO ENTRA: venda a prazo (boleto), pré-venda (fecha caixa na
- *     pré-venda), depósito (não é recebido na hora).
- *   - ADMIN: FILTRO DE VENDEDORES (cards) -> toque -> caixa do vendedor ->
- *     FECHAR CAIXA por período: RECIBO DE ENTREGA numerado abre sozinho e
- *     os contadores ZERAM.
- *   - VENDEDOR logado: vê o próprio caixa (sem fechar).
- *   - Cada lançamento tem RECIBO individual (toque na linha).
- *   - VISUAL: mesma estrutura do app (CaixaFechamento) — cards brancos
- *     rounded-3xl, labels micro font-black uppercase, cinza/emerald/violet.
  *
  * SQL pendente (252): banner apontando /bloco252-caixa-vendedor.sql.
  */

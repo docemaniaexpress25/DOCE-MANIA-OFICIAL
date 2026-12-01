@@ -25,10 +25,11 @@ import Cupom from '@/components/doce/Cupom';
 import { bluetoothPrinter } from '@/services/bluetoothPrinterService';
 import ConfirmModal from '@/components/doce/ConfirmModal';
 import LucroRotaVendedor from '@/components/doce/LucroRotaVendedor';
-// BLOCO 118: caixa da casa (dinheiro/pix recebidos com comprovantes) + regra do David (R5)
-import CaixaFechamento from '@/components/doce/CaixaFechamento';
-// BLOCO 246: CAIXA POR VENDEDOR — um caixa igual ao do Deivid para cada vendedor
-// (dinheiro/pix na rua + venda a prazo recebida, com recibo; quem fecha é o admin)
+// BLOCO 254: CAIXA UNIFICADO — a MESMA tela para o David e todos os vendedores
+// (o dono: "tela caixa do David e caixa dos vendedores devem ser a mesma tela pq
+// são funções iguais"). A tela exclusiva dele (CaixaFechamento) saiu do app;
+// o caixa dele agora é igual ao de todos: somente pronta entrega, à vista
+// recebido na hora, DINHEIRO e PIX.
 import CaixaVendedorView from '@/components/doce/CaixaVendedorView';
 import { isDavidVendedor } from '@/lib/equipe';
 // BLOCO 82: impressão no iPhone — instruções do Bluefy quando a Apple bloqueia o Bluetooth
@@ -157,12 +158,13 @@ const podeVerLucroRota = (u: any): boolean =>
 // BLOCO 118: Financeiro (comissoes) nao existe para o David — os demais veem.
 const podeVerFinanceiro = (u: any): boolean => !!u && !isDavidVendedor(u);
 // BLOCO 118.3: o CAIXA era exclusivo do David (R5).
-// BLOCO 246 (pedido do dono, SUPERSEDE o 118.3): "quero um caixa para cada
-// vendedor igual ao caixa do deivid" — TODO vendedor agora tem caixa. O
-// David (R5) continua na tela exclusiva dele (CaixaFechamento); os DEMAIS
-// ganham o caixa por vendedor (CaixaVendedorView) — a compensação deles
-// segue sendo a comissão; o caixa novo é o DINHEIRO que passam a receber
-// na rua à vista (e a prazo recebida), conferido pelo admin no fechamento.
+// BLOCO 246 (pedido do dono): "quero um caixa para cada vendedor igual ao caixa
+// do deivid" — TODO vendedor agora tem caixa. A compensação deles segue sendo a
+// comissão; o caixa é o DINHEIRO recebido na rua à vista, conferido pelo admin
+// no fechamento.
+// BLOCO 254 (SUPERSEDE a tela dupla): o David e os demais vendedores usam A
+// MESMA TELA (CaixaVendedorView) — cada um vê o próprio caixa, sem diferença.
+// REGRA ÚNICA: somente PRONTA ENTREGA, à vista recebido na hora, DINHEIRO e PIX.
 const podeVerCaixa = (u: any): boolean =>
   !!u && String(u.role || '').toUpperCase() === 'VENDEDOR';
 
@@ -2133,12 +2135,11 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
         </div>
       )}
 
-      {/* BLOCO 118.3: Caixa EXCLUSIVO do David (R5) — render protegido mesmo que o estado guarde a aba */}
-      {/* BLOCO 246: os DEMAIS vendedores ganham o caixa POR vendedor (CaixaVendedorView) */}
+      {/* BLOCO 254: CAIXA UNIFICADO — David e demais vendedores na MESMA tela
+          (CaixaVendedorView): o vendedor logado vê o próprio caixa (dinheiro +
+          pix de pronta entrega), quem fecha é o admin, com recibo de entrega. */}
       {activeTab === 'CAIXA' && podeVerCaixa(user) && (
-        isDavidVendedor(user)
-          ? <CaixaFechamento user={user} showToast={showToast} />
-          : <CaixaVendedorView user={user} showToast={showToast} />
+        <CaixaVendedorView user={user} showToast={showToast} />
       )}
 
       {activeTab === 'CREDIT' && (

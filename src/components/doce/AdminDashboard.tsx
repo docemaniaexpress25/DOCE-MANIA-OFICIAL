@@ -63,10 +63,13 @@ import GestaoCatalogoPortal from '@/components/doce/GestaoCatalogoPortal';
 import ConfiguracoesHub from '@/components/doce/ConfiguracoesHub';
 import MovimentacoesEstoque from '@/components/doce/MovimentacoesEstoque';
 import AReceberPanel from '@/components/doce/AReceberPanel';
-// BLOCO 118: Fechamento de Caixa (dinheiro/pix recebidos com comprovantes, fechado pelo admin)
-import CaixaFechamento from '@/components/doce/CaixaFechamento';
-// BLOCO 246: CAIXA POR VENDEDOR — um caixa igual ao do Deivid para cada vendedor
-// (dinheiro/pix na rua + venda a prazo recebida, fechado/zerado pelo admin, com recibo)
+// BLOCO 254: CAIXA UNIFICADO — fim de duas telas (o dono: "tela caixa do David e
+// caixa dos vendedores devem ser a mesma tela pq são funções iguais"). SOBRA UMA
+// ÚNICA TELA (CaixaVendedorView): filtro de vendedores (David incluso, ele é só
+// mais um vendedor), caixa individual por vendedor, FECHAR por período com
+// recibo de entrega numerado. REGRA ÚNICA: somente PRONTA ENTREGA, à vista
+// recebido na hora, DINHEIRO e PIX (nada de prazo, pré-venda ou depósito).
+// A tela antiga do caixa exclusivo do David (CaixaFechamento) saiu do app.
 import CaixaVendedorView from '@/components/doce/CaixaVendedorView';
 // BLOCO 247: SENHA em TODOS os portais/telas da aba PORTAIS — o Portal do
 // Cliente (tela interna) agora pede o mesmo PIN do admin antes de abrir
@@ -164,20 +167,22 @@ interface AdminDashboardProps {
   setMelhorias?: (v: MelhoriasFlags) => void;
 }
 
-// BLOCO 118: 'CAIXA' agora é o FECHAMENTO DE CAIXA — as comissões viram aba 'COMISSOES'
+// BLOCO 118: 'CAIXA' era o fechamento exclusivo do David; BLOCO 254: 'CAIXA' SAIU
+// do TabType — a única aba de caixa é 'CAIXA_VENDEDOR' (tela unificada).
 // BLOCO 156: 'FISCAL_PRODUTOS' = portal /fiscal-produtos — lista editável NCM/CEST/CFOP
-type TabType = 'HOME' | 'PORTAIS' | 'CATALOGO' | 'CATALOGO_PORTAL' | 'FISCAL_XML' | 'ENTRADAS' | 'CATEGORIAS' | 'VENDEDORES' | 'CARGAS' | 'CLIENTES' | 'HISTORY' | 'COMISSOES' | 'CAIXA' | 'CAIXA_VENDEDOR' | 'ROTEIRO' | 'REPORTS' | 'CONTAS_RECEBER' | 'COMPROVANTES' | 'ENTREGAS' | 'LUCRO' | 'BACKUP' | 'SETTINGS' | 'CONFIG_ERP' | 'ESTOQUE_MOV' | 'NOTAS_PENDENTES' | 'FISCAL_PRODUTOS' | 'FISCAL_CLIENTES' | 'NOTAS_ESPECIAIS' | 'CONCILIACAO' | 'LOG_BAIXAS';
+type TabType = 'HOME' | 'PORTAIS' | 'CATALOGO' | 'CATALOGO_PORTAL' | 'FISCAL_XML' | 'ENTRADAS' | 'CATEGORIAS' | 'VENDEDORES' | 'CARGAS' | 'CLIENTES' | 'HISTORY' | 'COMISSOES' | 'CAIXA_VENDEDOR' | 'ROTEIRO' | 'REPORTS' | 'CONTAS_RECEBER' | 'COMPROVANTES' | 'ENTREGAS' | 'LUCRO' | 'BACKUP' | 'SETTINGS' | 'CONFIG_ERP' | 'ESTOQUE_MOV' | 'NOTAS_PENDENTES' | 'FISCAL_PRODUTOS' | 'FISCAL_CLIENTES' | 'NOTAS_ESPECIAIS' | 'CONCILIACAO' | 'LOG_BAIXAS';
 
 type ReportType = 'RESUMO' | 'TOP_CLIENTES' | 'TOP_PRODUTOS' | 'CLIENTES_RISCO' | 'VENDAS_CATEGORIAS' | 'PRODUTOS_RENTAVEIS' | null;
 type ReportFilterType = 'RESUMO' | 'TOP_PRODUTOS' | 'TOP_CLIENTES' | 'CATEGORIAS' | 'VENDEDORES' | 'DIVIDAS' | 'PRODUTOS_RENTAVEIS';
 
 const AdminDashboard: React.FC<AdminDashboardProps> = (props) => {
-  // BLOCO 119 (fix): o remapeamento legado 'CAIXA'->'COMISSOES' do Bloco 118
-  // rodava TODA vez que o app abria e DERRUBAVA o admin da aba CAIXA nova
-  // (fechamento de caixa, 118.3) para Comissoes ao recarregar — bug real de
-  // navegação. A migração pontual já aconteceu em produção; hoje 'CAIXA' e
-  // uma aba legitima e restaura normal.
-  const [activeTab, setActiveTab] = useState<TabType>(() => loadLocalState('admin_activeTab', 'HOME'));
+  // BLOCO 254 (fix legado): quem estava salvo na aba antiga 'CAIXA' (fechamento
+  // exclusivo do David, removida na unificação) cai na aba única 'CAIXA_VENDEDOR'
+  // em vez de voltar para a HOME perdidos.
+  const [activeTab, setActiveTab] = useState<TabType>(() => {
+    const salva = String(loadLocalState('admin_activeTab', 'HOME'));
+    return (salva === 'CAIXA' ? 'CAIXA_VENDEDOR' : salva) as TabType;
+  });
   const [selectedSale, setSelectedSale] = useState<Sale | null>(() => loadLocalState('admin_selectedSale', null));
 
   // BLOCO 167 — Configurações organizadas em SUB-ABAS (o dono: "dentro de
@@ -2208,9 +2213,9 @@ ${remessaBloco}
             <MenuCard icon="fa-truck-ramp-box" title="Cargas" tab="CARGAS" color="bg-orange-50 text-orange-600" />
             <MenuCard icon="fa-users" title="Clientes" tab="CLIENTES" color="bg-green-50 text-green-600" />
             <MenuCard icon="fa-coins" title="Comissoes" tab="COMISSOES" color="bg-yellow-50 text-yellow-600" />
-            {/* BLOCO 118.3: aba do admin — o CAIXA (exclusivo do David R5) que o admin fecha a qualquer instante */}
-            <MenuCard icon="fa-cash-register" title="Caixa" tab="CAIXA" color="bg-emerald-50 text-emerald-600" />
-            {/* BLOCO 246: caixa POR vendedor — um caixa igual ao do Deivid para cada vendedor da rua */}
+            {/* BLOCO 254: CAIXA UNIFICADO — um único ícone/tela para o caixa de
+                TODOS os vendedores (David incluso). Regra: somente pronta
+                entrega, à vista recebido na hora, dinheiro e pix. */}
             <MenuCard icon="fa-sack-dollar" title="Caixa Vendedores" tab="CAIXA_VENDEDOR" color="bg-amber-50 text-amber-600" />
             <MenuCard icon="fa-users-gear" title="Vendedores" tab="VENDEDORES" color="bg-purple-50 text-purple-600" />
             <MenuCard icon="fa-receipt" title="Vendas Realizadas" tab="HISTORY" color="bg-red-50 text-red-600" />
@@ -2962,10 +2967,10 @@ ${remessaBloco}
         );
       })()}
 
-      {/* BLOCO 118.3: FECHAMENTO DE CAIXA — caixa exclusivo do David (R5), só dinheiro/pix À VISTA; o admin fecha a qualquer instante */}
-      {activeTab === 'CAIXA' && <CaixaFechamento user={props.adminUser} showToast={showToast} />}
-
-      {/* BLOCO 246: CAIXA POR VENDEDOR — um caixa igual ao do Deivid para cada vendedor (seletor do admin); por período o admin fecha e zera, com recibo */}
+      {/* BLOCO 254: CAIXA UNIFICADO — única tela de caixa do app (admin abre o
+          caixa de qualquer vendedor pelo filtro, incluído o David; por período
+          o admin fecha, gera o recibo de entrega e zera). Regra: somente
+          pronta entrega, à vista recebido na hora, dinheiro e pix. */}
       {activeTab === 'CAIXA_VENDEDOR' && <CaixaVendedorView user={props.adminUser} showToast={showToast} />}
 
       {activeTab === 'VENDEDORES' && (

@@ -124,10 +124,10 @@ export interface EmitenteCargaFiscal {
 }
 
 /** Texto que sobe na NF-e de remessa (informações complementares).
- *  BLOCO 258 — pedido do dono: deixar CLARO que é mercadoria em trânsito com
- *  intenção de venda, em conformidade com a lei/normas (caracterização fiscal
- *  da remessa ambulante: sai SEM PAGAMENTO e a venda real sai por NF-e no
- *  ato, com o tributo recolhido então). */
+ *  BLOCO 259 — texto CURTO novamente: a versão longa do 258 inflava a seção
+ *  de dados adicionais da DANFE e desmontava o layout da nota da carga.
+ *  Mantém a caracterização essencial (mercadoria EM TRÂNSITO com INTENÇÃO DE
+ *  VENDA — não é venda neste ato) em 1 frase compacta. */
 export function informacoesRemessaCarga(opts: {
   vendedor: string;
   dias: number;
@@ -136,33 +136,24 @@ export function informacoesRemessaCarga(opts: {
   uf?: string;
 }): string {
   const veiculo = opts.placa
-    ? ` Veículo: placa ${opts.placa}${opts.pesoKg && opts.pesoKg > 0 ? `, peso bruto da carga ${opts.pesoKg.toFixed(2)} kg` : ''}.`
+    ? ` Veículo: placa ${opts.placa}${opts.pesoKg && opts.pesoKg > 0 ? `, peso bruto ${opts.pesoKg.toFixed(2)} kg` : ''}.`
     : '';
-  const uf = (opts.uf || '').toUpperCase().slice(0, 2);
   return (
-    `REMESSA PARA VENDA AMBULANTE (CFOP 5949): mercadoria EM TRÂNSITO, na posse do vendedor ${opts.vendedor || '(vendedor)'}, ` +
-    `COM INTENÇÃO DE VENDA a pronta entrega no período de ${opts.dias} dia(s). ` +
-    'Este documento NÃO é venda: saída SEM PAGAMENTO (tPag 90); cada venda efetivada será emitida na hora por NF-e (CFOP 5102) pelo próprio emitente, ' +
-    'com o recolhimento dos tributos incidentes conforme a LC 123/2006 (Simples Nacional). ' +
-    'O remanescente não vendido retorna ao estabelecimento por NF-e de ENTRADA (CFOP 1949) referenciando esta nota, em até ' +
-    `${PRAZO_DEVOLUCAO_DIAS} dias da emissão; após esse prazo, a carga será devolvida e nova remessa será emitida para a mercadoria que continuar em circulação. ` +
-    `Operação em conformidade com a legislação tributária vigente e as normas da SEFAZ${uf ? ' ' + uf : ''}.` +
+    `Mercadoria EM TRÂNSITO para venda ambulante, na posse do vendedor ${opts.vendedor || '(vendedor)'}, COM INTENÇÃO DE VENDA ` +
+    `(${opts.dias} dia(s)) — não é venda neste ato (sem pagamento); cada venda sai por NF-e 5102 na hora. ` +
+    `Remanescente retorna por NF-e de entrada 1949 em até ${PRAZO_DEVOLUCAO_DIAS} dias, ref. esta nota, conforme legislação vigente.` +
     veiculo
   );
 }
 
 /** Texto da devolução (referencia a remessa por número/chave).
- *  BLOCO 258 — caracterização: mercadoria EM TRÂNSITO COM INTENÇÃO DE VENDA
- *  que não foi vendida; retorna SEM operação de compra/venda neste ato. */
+ *  BLOCO 259 — CURTO de novo (a versão longa do 258 desmontava a DANFE).
+ *  Mantém a caracterização: mercadoria EM TRÂNSITO COM INTENÇÃO DE VENDA que
+ *  não foi vendida; retorna SEM compra/venda neste ato. */
 export function informacoesDevolucaoCarga(vendedor: string, remessaNumero: string, uf?: string): string {
-  const ufUp = (uf || '').toUpperCase().slice(0, 2);
   return (
-    `DEVOLUÇÃO DE REMESSA PARA VENDA AMBULANTE (CFOP 1949 — entrada própria): mercadoria que estava EM TRÂNSITO ` +
-    `na posse do vendedor ${vendedor || '(vendedor)'} COM INTENÇÃO DE VENDA e NÃO foi vendida; ` +
-    'retorna ao estabelecimento do emitente SEM operação de compra ou venda neste ato (sem pagamento — tPag 90). ' +
-    `Referencia a NF-e de remessa nº ${remessaNumero || '—'}, da mesma carga. ` +
-    `Documento de entrada emitido pela própria empresa em conformidade com a legislação tributária vigente e as normas da SEFAZ${ufUp ? ' ' + ufUp : ''}; ` +
-    'a mercadoria retorna ao estoque do emitente para venda futura.'
+    `Devolução do remanescente NÃO VENDIDO da remessa nº ${remessaNumero || '—'} — mercadoria EM TRÂNSITO COM INTENÇÃO DE VENDA ` +
+    `que não foi vendida; retorna SEM compra/venda neste ato (sem pagamento), conforme legislação vigente.`
   );
 }
 

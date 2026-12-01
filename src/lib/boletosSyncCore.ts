@@ -249,7 +249,10 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number, soPresos
   const LIMITE_MINI = 6;
   const { data: abertos, error } = await db
     .from('sales')
-    .select('id, valor_total, valor_pago, status_pagamento, detalhe_pagamento, inter_boleto_status, inter_boleto_codigo, inter_boleto_seu_numero, inter_boleto_vencimento, inter_boleto_em, client_id')
+    // BLOCO 255: le também o espelho atual (linha/barras/pix/erro) para SÓ
+    // gravar quando algo mudar de verdade (fim do update inútil que disparava
+    // o realtime e criava aviso fantasma de recebimento a cada rodada).
+    .select('id, valor_total, valor_pago, status_pagamento, detalhe_pagamento, inter_boleto_status, inter_boleto_codigo, inter_boleto_seu_numero, inter_boleto_vencimento, inter_boleto_em, client_id, inter_boleto_linha, inter_boleto_barras, inter_boleto_pix, inter_boleto_erro')
     .in('inter_boleto_status', ['EM_PROCESSAMENTO', 'A_RECEBER', 'ATRASADO'])
     .order('inter_boleto_vencimento', { ascending: true, nullsFirst: false })
     .limit(300); // BLOCO 231: lê a fila inteira (barato) e fatia AQUI com rotação
@@ -431,34 +434,55 @@ async function rodadaSyncBoletos(pesada: boolean, inicioRodada: number, soPresos
         ? 'ATRASADO'
         : cob.status;
 
-      const patch: Record<string, unknown> = {
-        inter_boleto_status: statusFinal,
-        inter_boleto_linha: cob.linhaDigitavel || null,
-        inter_boleto_barras: cob.codigoBarras || null,
-        inter_boleto_pix: cob.pixCopiaECola || null,
-        inter_boleto_erro: statusFinal === 'FALHA_EMISSAO' ? 'Falha na emissao no Inter' : null,
-      };
-
       const pagoInter = cob.status === 'RECEBIDO' || cob.status === 'MARCADO_RECEBIDO' || (cob.valorRecebido !== null && cob.valorRecebido > 0);
-      if (pagoInter && sale.status_pagamento !== 'PAGO') {
-        const valorTotal = Number(sale.valor_total) || 0;
-        const carimbo = new Intl.DateTimeFormat('pt-BR', {
-          timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
-        }).format(new Date());
-        const logAnterior = String(sale.detalhe_pagamento || '').trim();
-        patch.valor_pago = valorTotal;
-        patch.status_pagamento = 'PAGO';
-        patch.inter_boleto_status = 'RECEBIDO';
-        patch.detalhe_pagamento = `${logAnterior ? logAnterior + ' | ' : ''}BOLETO RECEBIDO (Inter) em ${carimbo} — baixa automatica (sync)`;
-        baixadas++;
-        // O cron também fica visível no log de eventos (origem CRON)
-        // e marca a origem estruturada da baixa (CRON_INTER).
-        await logCronEvento(db, { codigo, seuNumero, saleId, resultado: `BOLETO PAGO (via sync) — baixa automatica R$ ${valorTotal.toFixed(2)} (contas a receber + caixa)`, processado: true });
-        // BLOCO 221: AVISO aos admins ("toda baixa a gente seja comunicado")
-        const cliente = await nomeClienteDaVenda(db, sale.client_id);
-        await avisarBaixaBoleto(db, { saleId, valor: valorTotal, origem: 'CRON_INTER', cliente });
+      const baixarAgora = pagoInter && sale.status_pagamento !== 'PAGO';
+
+      // ===================================================================
+      // BLOCO 255 — FIM DO UPDATE INÚTIL: o espelho só grava quando ALGO
+      // mudou de verdade. Antes cada consulta regravava a MESMA linha
+      // (mesmo status, mesmo pix) e o UPDATE dispara o realtime do app:
+      // com o aviso antigo (old sempre vazio) isso virava "Recebimento
+      // de R$ X" fantasma a cada rodada — a baixa repetida 487.55. Agora:
+      //   - nada mudou -> NEM grava (sem realtime, sem egress de update);
+      //   - baixa real -> grava sempre (aí o aviso é legítimo).
+      // ===================================================================
+      const erroEspelho = statusFinal === 'FALHA_EMISSAO' ? 'Falha na emissao no Inter' : null;
+      const espelhoMudou =
+        String(sale.inter_boleto_status || '') !== String(statusFinal) ||
+        String(sale.inter_boleto_linha || '') !== String(cob.linhaDigitavel || '') ||
+        String(sale.inter_boleto_barras || '') !== String(cob.codigoBarras || '') ||
+        String(sale.inter_boleto_pix || '') !== String(cob.pixCopiaECola || '') ||
+        String(sale.inter_boleto_erro || '') !== String(erroEspelho || '');
+
+      if (espelhoMudou || baixarAgora) {
+        const patch: Record<string, unknown> = {
+          inter_boleto_status: statusFinal,
+          inter_boleto_linha: cob.linhaDigitavel || null,
+          inter_boleto_barras: cob.codigoBarras || null,
+          inter_boleto_pix: cob.pixCopiaECola || null,
+          inter_boleto_erro: erroEspelho,
+        };
+
+        if (baixarAgora) {
+          const valorTotal = Number(sale.valor_total) || 0;
+          const carimbo = new Intl.DateTimeFormat('pt-BR', {
+            timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+          }).format(new Date());
+          const logAnterior = String(sale.detalhe_pagamento || '').trim();
+          patch.valor_pago = valorTotal;
+          patch.status_pagamento = 'PAGO';
+          patch.inter_boleto_status = 'RECEBIDO';
+          patch.detalhe_pagamento = `${logAnterior ? logAnterior + ' | ' : ''}BOLETO RECEBIDO (Inter) em ${carimbo} — baixa automatica (sync)`;
+          baixadas++;
+          // O cron também fica visível no log de eventos (origem CRON)
+          // e marca a origem estruturada da baixa (CRON_INTER).
+          await logCronEvento(db, { codigo, seuNumero, saleId, resultado: `BOLETO PAGO (via sync) — baixa automatica R$ ${valorTotal.toFixed(2)} (contas a receber + caixa)`, processado: true });
+          // BLOCO 221: AVISO aos admins ("toda baixa a gente seja comunicado")
+          const cliente = await nomeClienteDaVenda(db, sale.client_id);
+          await avisarBaixaBoleto(db, { saleId, valor: valorTotal, origem: 'CRON_INTER', cliente });
+        }
+        await db.from('sales').update(patch).eq('id', saleId);
       }
-      await db.from('sales').update(patch).eq('id', saleId);
       // BLOCO 243: adoção de sombra = já houve cliques anteriores que falharam
       // na tela. Na época pré-242 cada clique deixava UMA cobrança VIVA no
       // Inter (o anti-dobro adotava o resultado da CONSULTA e a checagem

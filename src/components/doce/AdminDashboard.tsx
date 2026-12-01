@@ -809,9 +809,18 @@ ${remessaBloco}
   useEffect(() => {
     console.log('[NOTIF] Inscrito no realtime. Tipos ativos:', notifPrefs);
     const cleanup = notificationService.subscribeToRealtime((notif) => {
-      console.log('[NOTIF] Notificação recebida:', notif.title, notif.body);
+      // BLOCO 255: NOME DO CLIENTE na cara do aviso (o dono: "poderia aparecer
+      // nome do cliente e valor que entrou"). O realtime entrega clientId;
+      // o nome vem da lista de clientes já carregada na tela.
+      const cid = String((notif.data as Record<string, unknown>)?.clientId || '');
+      const cli = cid ? props.clients.find(c => String(c.id) === cid) : null;
+      const nomeCli = String(cli?.nomeFantasia || cli?.nome || '').trim();
+      const aviso = nomeCli
+        ? { ...notif, body: `${nomeCli} — ${notif.body}` }
+        : notif;
+      console.log('[NOTIF] Notificação recebida:', aviso.title, aviso.body);
       playNotifSound();
-      setNotifications(prev => [notif, ...prev].slice(0, 50));
+      setNotifications(prev => [aviso, ...prev].slice(0, 50));
       // Vibração se disponível
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       // BLOCO 221: a baixa que acabou de virar UPDATE no sales também gerou um

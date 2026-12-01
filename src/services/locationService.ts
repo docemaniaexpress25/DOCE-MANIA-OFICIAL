@@ -111,6 +111,40 @@ export interface AppNotification {
   read: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// BLOCO 255 — DELTA REAL DO RECEBIMENTO (fim do aviso fantasma de baixa).
+// O `old` do realtime do Supabase (replica identity DEFAULT) NÃO traz os
+// campos antigos — só o id. O código antigo fazia `Number(old.valor_pago||0)`
+// = SEMPRE 0, então QUALQUER update de qualquer venda com valor pago virava
+// "Recebimento de R$ X" — e como o sync consulta boletos toda rodada, o dono
+// via a MESMA baixa (ex.: R$ 487.55 do Posto Serra Geral) toda vez que abria
+// o app. Agora o delta vem de um CACHE LOCAL do último valor_pago conhecido:
+//   - primeira vista de cada venda (ex.: ao abrir o app) só alimenta o cache
+//     — NADA de aviso;
+//   - aviso só quando o valor pago AUMENTA de verdade (baixa real), com o
+//     VALOR QUE ENTROU (o delta) no corpo — o que o dono pediu pra ver.
+// ---------------------------------------------------------------------------
+const PAID_CACHE_KEY = 'admin_paid_cache';
+const PAID_CACHE_MAX = 400;
+
+function lerCachePagos(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    return JSON.parse(localStorage.getItem(PAID_CACHE_KEY) || '{}') as Record<string, number>;
+  } catch { return {}; }
+}
+
+function salvarCachePagos(cache: Record<string, number>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const chaves = Object.keys(cache);
+    if (chaves.length > PAID_CACHE_MAX) {
+      for (const k of chaves.slice(0, chaves.length - PAID_CACHE_MAX)) delete cache[k];
+    }
+    localStorage.setItem(PAID_CACHE_KEY, JSON.stringify(cache));
+  } catch { /* storage bloqueado não pode quebrar o aviso */ }
+}
+
 // Servico de notificacoes realtime via Supabase
 export const notificationService = {
   subscribeToRealtime(callback: (notification: AppNotification) => void, enabledTypes: NotificationType[]) {
@@ -142,21 +176,27 @@ export const notificationService = {
         { event: 'UPDATE', schema: 'public', table: 'sales' },
         (payload: any) => {
           const s = payload.new;
-          const old = payload.old;
-          if (!s || !old) return;
-          const oldPaid = Number(old.valor_pago || 0);
-          const newPaid = Number(s.valor_pago || 0);
-          if (newPaid > oldPaid && enabledTypes.includes('RECEBIMENTO')) {
-            console.log('[NOTIF] Recebimento detectado via realtime:', s.id, 'R$', newPaid - oldPaid);
-            const received = newPaid - oldPaid;
+          if (!s) return;
+          // BLOCO 255: `old` do realtime não traz valor_pago (só o id) — o
+          // delta real vem do cache local (ler os helpers acima). Sem delta
+          // confirmado = espelho/rotina do sync = NÃO avisa.
+          const chave = String(s.id);
+          const cache = lerCachePagos();
+          const pagoAntes = cache[chave];
+          const novoPago = Number(s.valor_pago || 0);
+          cache[chave] = novoPago;
+          salvarCachePagos(cache);
+          if (pagoAntes !== undefined && novoPago > pagoAntes && enabledTypes.includes('RECEBIMENTO')) {
+            const received = Math.round((novoPago - pagoAntes) * 100) / 100;
             const total = Number(s.valor_total || 0);
-            const isFull = newPaid >= total;
+            const isFull = String(s.status_pagamento).toUpperCase() === 'PAGO' || (total > 0 && novoPago >= total);
+            console.log('[NOTIF] Recebimento real detectado via realtime:', s.id, 'R$', received);
             callback({
               id: s.id + '-recv-' + Date.now(),
               type: 'RECEBIMENTO',
               title: isFull ? 'Conta Recebida!' : 'Recebimento Parcial',
-              body: `R$ ${received.toFixed(2)} recebido${isFull ? ' (pago)' : ''}`,
-              data: { saleId: s.id, vendedorId: s.vendedor_id },
+              body: `R$ ${received.toFixed(2)} recebido${isFull ? ' (pagou tudo)' : ''}`,
+              data: { saleId: s.id, vendedorId: s.vendedor_id, clientId: s.client_id },
               createdAt: new Date().toISOString(),
               read: false,
             });

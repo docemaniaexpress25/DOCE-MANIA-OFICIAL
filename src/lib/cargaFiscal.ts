@@ -17,7 +17,8 @@
  *    contador trocar no LIVRE).
  *  - Cada VENDA da jornada continua sendo NF-e 55 CFOP 5102 (DANFE mini na
  *    hora — já existe no app).
- *  - No RETORNO, o que não vendeu volta com NF-e de ENTRADA própria:
+ *  - No RETORNO, o que não vendeu volta com NF-e de ENTRADA própria
+ *    (BLOCO 257: tpNF 0 — tipo_documento 0 no payload da Focus):
  *    natureza "DEVOLUÇÃO DE REMESSA PARA VENDA AMBULANTE", CFOP 1949
  *    (2949 fora do estado), finalidade 4 (devolução/retorno), SEM PAGAMENTO,
  *    REFERENCIANDO a chave da NF-e de remessa (notas_referenciadas —
@@ -205,7 +206,10 @@ export function montarInputRemessaCarga(opts: {
 }
 
 /** DEVOLUÇÃO: o que voltou -> NF-e 55 de ENTRADA CFOP 1949, finalidade 4,
- *  referenciando a chave da remessa. */
+ *  referenciando a chave da remessa.
+ *  BLOCO 257 — tipoDocumento 0 (tpNF = entrada): a mercadoria VOLTA ao
+ *  estabelecimento; emitir como saída rejeita na SEFAZ
+ *  ("Rejeicao: CFOP de entrada para NF-e de saida" — rejeição 662). */
 export function montarInputDevolucaoCarga(opts: {
   itens: ItemCargaFiscal[];
   emitente: EmitenteCargaFiscal;
@@ -219,6 +223,7 @@ export function montarInputDevolucaoCarga(opts: {
     finalidade: 4,
     cfopAutoUf: true,
     presenca: 9,
+    tipoDocumento: 0,
     destinatario: destinatarioDaEmpresa(opts.emitente),
     itens: itensParaNota(opts.itens, CFOP_DEVOLUCAO_REMESSA, '900'),
     pagamentoForma: '90',

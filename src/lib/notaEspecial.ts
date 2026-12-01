@@ -165,6 +165,11 @@ export interface NotaEspecialInput {
   refNfeExtras?: string[];
   /** BLOCO 215: override do indPres (a remessa da carga usa 9 — não se aplica). */
   presenca?: number;
+  /** BLOCO 257 — TIPO DA NOTA (tag XML tpNF, doc campos.focusnfe.com.br):
+   *  0 = NF-e de ENTRADA (devolução da carga da van — mercadoria volta ao
+   *  estabelecimento) / 1 = NF-e de SAÍDA (default). Sem isso a SEFAZ rejeita
+   *  com "Rejeicao: CFOP de entrada para NF-e de saida" (rejeição 662). */
+  tipoDocumento?: 0 | 1;
   /** Informações complementares / motivo (texto do dono). */
   informacoes?: string;
 }
@@ -676,7 +681,9 @@ export function montarNotaEspecial(input: NotaEspecialInput, ctx: CtxNotaEspecia
   const payload: FocusNfePayloadV2 = {
     natureza_operacao: normalizaTexto(input.natureza || preset.natureza, 120),
     data_emissao: isoComFuso(ctx.agora || new Date()),
-    tipo_documento: 1,
+    // BLOCO 257 — tpNF: 1 = saída (default) / 0 = ENTRADA (devolução da carga
+    // com CFOP 1xxx/2xxx). Enviar saída com CFOP de entrada = rejeição 662.
+    tipo_documento: input.tipoDocumento === 0 ? 0 : 1,
     local_destino: foraEstado ? 2 : 1,
     finalidade_emissao: Number(input.finalidade ?? preset.finalidade),
     consumidor_final: docDest.length === 14 ? 0 : 1, // CNPJ (contribuinte) não é consumidor final; PF é

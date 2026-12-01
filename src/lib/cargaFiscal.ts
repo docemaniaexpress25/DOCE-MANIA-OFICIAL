@@ -123,37 +123,33 @@ export interface EmitenteCargaFiscal {
   cep?: string;
 }
 
-/** Texto que sobe na NF-e de remessa (informações complementares).
- *  BLOCO 259 — texto CURTO novamente: a versão longa do 258 inflava a seção
- *  de dados adicionais da DANFE e desmontava o layout da nota da carga.
- *  Mantém a caracterização essencial (mercadoria EM TRÂNSITO com INTENÇÃO DE
- *  VENDA — não é venda neste ato) em 1 frase compacta. */
+/** Texto que sobe na NF-e de remessa (informações complementares). */
 export function informacoesRemessaCarga(opts: {
   vendedor: string;
   dias: number;
   placa?: string;
   pesoKg?: number;
-  uf?: string;
 }): string {
   const veiculo = opts.placa
-    ? ` Veículo: placa ${opts.placa}${opts.pesoKg && opts.pesoKg > 0 ? `, peso bruto ${opts.pesoKg.toFixed(2)} kg` : ''}.`
+    ? ` Veículo: placa ${opts.placa}${opts.pesoKg && opts.pesoKg > 0 ? `, peso bruto da carga ${opts.pesoKg.toFixed(2)} kg` : ''}.`
     : '';
   return (
-    `Mercadoria EM TRÂNSITO para venda ambulante, na posse do vendedor ${opts.vendedor || '(vendedor)'}, COM INTENÇÃO DE VENDA ` +
-    `(${opts.dias} dia(s)) — não é venda neste ato (sem pagamento); cada venda sai por NF-e 5102 na hora. ` +
-    `Remanescente retorna por NF-e de entrada 1949 em até ${PRAZO_DEVOLUCAO_DIAS} dias, ref. esta nota, conforme legislação vigente.` +
-    veiculo
+    `Remessa para venda ambulante — carga do vendedor ${opts.vendedor || '(vendedor)'} ` +
+    `para venda a pronta entrega no período de ${opts.dias} dia(s).` +
+    veiculo +
+    ' As vendas serão emitidas por NF-e (CFOP 5102) pelo próprio emitente. ' +
+    'O remanescente não vendido retorna ao estabelecimento por NF-e de devolução (CFOP 1949) referenciando esta nota. ' +
+    `Devolução do remanescente em até ${PRAZO_DEVOLUCAO_DIAS} dias da emissão (regime especial); ` +
+    `após esse prazo, devolver e emitir nova remessa para a carga que continuar em circulação.`
   );
 }
 
-/** Texto da devolução (referencia a remessa por número/chave).
- *  BLOCO 259 — CURTO de novo (a versão longa do 258 desmontava a DANFE).
- *  Mantém a caracterização: mercadoria EM TRÂNSITO COM INTENÇÃO DE VENDA que
- *  não foi vendida; retorna SEM compra/venda neste ato. */
-export function informacoesDevolucaoCarga(vendedor: string, remessaNumero: string, uf?: string): string {
+/** Texto da devolução (referencia a remessa por número/chave). */
+export function informacoesDevolucaoCarga(vendedor: string, remessaNumero: string): string {
   return (
-    `Devolução do remanescente NÃO VENDIDO da remessa nº ${remessaNumero || '—'} — mercadoria EM TRÂNSITO COM INTENÇÃO DE VENDA ` +
-    `que não foi vendida; retorna SEM compra/venda neste ato (sem pagamento), conforme legislação vigente.`
+    `Devolução do remanescente não vendido da remessa para venda ambulante ` +
+    `(NF-e nº ${remessaNumero || '—'}) da carga do vendedor ${vendedor || '(vendedor)'}. ` +
+    'Mercadoria retorna ao estoque do emitente.'
   );
 }
 
@@ -205,7 +201,7 @@ export function montarInputRemessaCarga(opts: {
     destinatario: destinatarioDaEmpresa(opts.emitente),
     itens: itensParaNota(opts.itens, CFOP_REMESSA, '900'),
     pagamentoForma: '90', // SEM PAGAMENTO (tPag 90) — remessa não é venda
-    informacoes: informacoesRemessaCarga({ vendedor: opts.vendedor, dias: opts.dias, placa: opts.placa, pesoKg: opts.pesoKg, uf: opts.emitente?.uf }),
+    informacoes: informacoesRemessaCarga({ vendedor: opts.vendedor, dias: opts.dias, placa: opts.placa, pesoKg: opts.pesoKg }),
   };
 }
 
@@ -232,7 +228,7 @@ export function montarInputDevolucaoCarga(opts: {
     itens: itensParaNota(opts.itens, CFOP_DEVOLUCAO_REMESSA, '900'),
     pagamentoForma: '90',
     ...(opts.remessaChave ? { refNfe: opts.remessaChave } : {}),
-    informacoes: informacoesDevolucaoCarga(opts.vendedor, opts.remessaNumero, opts.emitente?.uf),
+    informacoes: informacoesDevolucaoCarga(opts.vendedor, opts.remessaNumero),
   };
 }
 

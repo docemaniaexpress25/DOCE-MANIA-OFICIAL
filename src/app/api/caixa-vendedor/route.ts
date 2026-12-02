@@ -108,10 +108,15 @@ async function carregarVendedores(supabase: any): Promise<any[]> {
 }
 
 // ---------------------------------------------------------------------------
-// BACKFILL idempotente (REGRAS 252): garante que TODO dinheiro/PIX PAGO de
-// PRONTA ENTREGA (tipo_venda = 'PRONTA') dos últimos 90 dias do vendedor
-// esteja no ledger. Sem a prazo, sem pré-venda, sem depósito. Regra de
-// duplicidade idêntica à trigger (sale_id + metodo + valor).
+// BACKFILL idempotente (REGRAS 252 + BLOCO 261): garante que TODO dinheiro/PIX
+// PAGO de PRONTA ENTREGA (tipo_venda = 'PRONTA') dos últimos 90 dias do
+// vendedor esteja no ledger. Sem a prazo, sem pré-venda, sem depósito.
+// BLOCO 261 ("o metodo que a venda NASCEU é o que conta"): venda que NASCEU
+// A PRAZO e foi paga depois em dinheiro/pix NÃO é caixa — o receiveAccount
+// troca o metodo na baixa (A_PRAZO -> DINHEIRO/PIX), por isso excluímos as
+// vendas com marcador de baixa: baixa_origem (webhook/cron/manual/parcela),
+// boleto Inter gerado (inter_boleto_seu_numero) ou parcelas em sales_boletos.
+// Regra de duplicidade idêntica à trigger (sale_id + metodo + valor).
 // ---------------------------------------------------------------------------
 async function backfillVendedor(supabase: any, vid: string, nome: string): Promise<void> {
   try {
@@ -119,7 +124,7 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
 
     const { data: sales, error: sErr } = await supabase
       .from('sales')
-      .select('id, data_venda, client_id, valor_total, valor_pago, metodo_pagamento, status_pagamento, tipo_venda')
+      .select('id, data_venda, client_id, valor_total, valor_pago, metodo_pagamento, status_pagamento, tipo_venda, baixa_origem, inter_boleto_seu_numero')
       .eq('vendedor_id', vid)
       .gte('data_venda', desde90)
       .order('data_venda', { ascending: false })
@@ -128,14 +133,34 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
 
     // BLOCO 252: EXCLUSIVO PRONTA ENTREGA — tipo_venda DEVE ser 'PRONTA'
     // (vazio/legado = PRONTA); e só DINHEIRO/PIX PAGO (recebido na hora).
+    // BLOCO 261: venda que nasceu A PRAZO (baixa_origem/boleto/parcela) sai.
     const util = (sales as any[]).filter((s) => {
       const m = String(s.metodo_pagamento || '').toUpperCase();
       const st = String(s.status_pagamento || '').toUpperCase();
       const tv = String(s.tipo_venda || 'PRONTA').toUpperCase();
       if (tv !== 'PRONTA') return false;
-      return ['DINHEIRO', 'PIX'].includes(m) && st === 'PAGO';
+      if (!['DINHEIRO', 'PIX'].includes(m) || st !== 'PAGO') return false;
+      // BLOCO 261 — marcadores de "nasceu a prazo" (boleto pago depois):
+      if (String(s.baixa_origem || '').trim() !== '') return false;
+      if (s.inter_boleto_seu_numero != null && String(s.inter_boleto_seu_numero) !== '') return false;
+      return true;
     });
     if (util.length === 0) return;
+
+    // BLOCO 261: boleto duplo — a venda mãe pode não ter marcadores; a
+    // presença de PARCELAS em sales_boletos prova que ela nasceu a prazo.
+    const idsUtil = util.map((s) => String(s.id));
+    const comParcela = new Set<string>();
+    try {
+      const { data: boletosMae } = await supabase
+        .from('sales_boletos')
+        .select('sale_id')
+        .in('sale_id', idsUtil)
+        .limit(1000);
+      for (const b of boletosMae || []) comParcela.add(String(b.sale_id));
+    } catch { /* tabela ausente (SQL 199 pendente): segue sem o filtro */ }
+    const utilSemParcela = util.filter((s) => !comParcela.has(String(s.id)));
+    if (utilSemParcela.length === 0) return;
 
     // O que JÁ está no ledger do vendedor (janela igual) — idempotência
     const { data: jaNoLedger } = await supabase
@@ -149,7 +174,7 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
     );
 
     // Nomes dos clientes (1 query só)
-    const clientIds = Array.from(new Set(util.map((s) => String(s.client_id || '')).filter(Boolean)));
+    const clientIds = Array.from(new Set(utilSemParcela.map((s) => String(s.client_id || '')).filter(Boolean)));
     const nomes = new Map<string, string>();
     if (clientIds.length > 0) {
       const { data: cl } = await supabase
@@ -159,7 +184,7 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
       for (const c of cl || []) nomes.set(String(c.id), String(c.nome_fantasia || ''));
     }
 
-    const faltantes = util
+    const faltantes = utilSemParcela
       .map((s) => {
         const metodo = String(s.metodo_pagamento || '').toUpperCase();
         const valor = round2(Number(Number(s.valor_pago) !== 0 ? s.valor_pago : s.valor_total || 0));
@@ -176,8 +201,8 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
         cliente: nomes.get(String(s.client_id || '')) || null,
         vendedor: nome,
         vendedor_id: vid,
-        detalhe: `Venda a vista de ${metodo.toLowerCase()} recebida na hora, na pronta entrega (backfill 252)`,
-        usuario_nome: 'BACKFILL bloco 252',
+        detalhe: `Venda a vista de ${metodo.toLowerCase()} recebida na hora, na pronta entrega (backfill 252/261)`,
+        usuario_nome: 'BACKFILL bloco 252/261',
       }));
     if (faltantes.length > 0) {
       await supabase.from('caixa_pagamentos').insert(faltantes);

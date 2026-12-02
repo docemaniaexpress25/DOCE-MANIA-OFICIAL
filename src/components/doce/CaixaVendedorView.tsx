@@ -441,7 +441,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
           </div>
         )}
         <p className="text-[8px] font-bold text-gray-300 uppercase text-center mt-4 px-4 leading-relaxed">
-          Regra do caixa: apenas vendas à vista de PRONTA ENTREGA recebidas na hora (dinheiro e pix). Venda a prazo, pré-venda e depósito não entram — o dinheiro da pré-venda é conferido no fechamento da pré-venda.
+          Regra do caixa: apenas vendas à vista de PRONTA ENTREGA recebidas na hora (dinheiro e pix). Venda a prazo, pré-venda e depósito não entram — boleto pago depois (mesmo em dinheiro/pix) é Contas a Receber, não caixa — e o dinheiro da pré-venda é conferido no fechamento da pré-venda.
         </p>
       </div>
     );

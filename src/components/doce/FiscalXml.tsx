@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Product } from '@/lib/types';
 import { authHeaders } from '@/services/userService';
+import DfePanel from '@/components/doce/DfePanel';
 
 /**
  * BLOCO 95 — FISCAL: XML → PRODUTOS (aba do ADMIN)
@@ -379,7 +380,7 @@ const FiscalXml: React.FC<FiscalXmlProps> = ({ products, showToast, onProdutoCri
 
   // ---------- SPEDY ----------
   const acaoSpedy = useCallback(async (body: Record<string, unknown>, msgPadrao: string) => {
-    setSpedyOcupado(String(body.acao));
+    setSpedyOocupado(String(body.acao));
     try {
       const res = await fetch('/api/spedy', {
         method: 'POST',
@@ -474,6 +475,11 @@ const FiscalXml: React.FC<FiscalXmlProps> = ({ products, showToast, onProdutoCri
           <i className={`fa-solid fa-chevron-${spedyAberto ? 'up' : 'down'} text-[10px]`} />
         </button>
       </div>
+
+      {/* BLOCO 261 — ENTRADA AUTOMÁTICA (SEFAZ DFe direto, certificado A1):
+          notas de compra chegam sozinhas e alimentam a MESMA fila de baixo;
+          vinculação automática por EAN/histórico + aviso de nota nova. */}
+      <DfePanel showToast={showToast} onImportadas={carregar} />
 
       {/* Painel Spedy */}
       {spedyAberto && (

@@ -168,6 +168,52 @@ export async function avisarBoletoOrfao(db: Db, a: AvisoOrfao): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// BLOCO 261 — AVISO DE NOTA DE ENTRADA NOVA (SEFAZ DFe direto / Caminho B).
+// Pedido do dono: "app deve informar que chegou nova nota". Mesmo canal do
+// aviso de baixa (tabela notificacoes, perfil_alvo='ADMIN'). Best-effort.
+// ---------------------------------------------------------------------------
+
+export interface AvisoNotaEntrada {
+  /** Quantidade de notas novas importadas nesta rodada. */
+  total: number;
+  itens: number;
+  /** Itens que já nasceram vinculados ao produto existente (EAN/histórico). */
+  autoVinculados: number;
+  /** Cabeçalhos das notas desta rodada (emit_nome, numero, valor_total). */
+  notas: Record<string, unknown>[];
+  pendentesXml?: number;
+}
+
+export async function avisarNotasEntradaNova(db: Db, a: AvisoNotaEntrada): Promise<void> {
+  const lista = (a.notas || [])
+    .map((n) => `${String(n.emit_nome || 'Fornecedor').slice(0, 40)} nº ${String(n.numero || '—')} (R$ ${Number(n.valor_total || 0).toFixed(2)})`)
+    .slice(0, 4)
+    .join('; ');
+  const pendentesTxt = Number(a.pendentesXml || 0) > 0 ? ` + ${a.pendentesXml} resumo(s) na SEFAZ aguardando XML completo (busca em próximas rodadas).` : '';
+  const titulo = a.total === 1 ? 'Nota de entrada nova chegou (SEFAZ)' : `${a.total} notas de entrada novas chegaram (SEFAZ)`;
+  const mensagem =
+    `A SEFAZ entregou ${a.total} nota(s) de COMPRA nova(s) contra o seu CNPJ: ${lista || '—'}. ` +
+    `${a.itens} item(ns) na fila; ${a.autoVinculados} já vinculados automaticamente ao catálogo.` +
+    `${a.autoVinculados < a.itens ? ' O resto espera sua conferência na aba XML → Produtos.' : ''}` +
+    pendentesTxt;
+  try {
+    const { error } = await db.from('notificacoes').insert({
+      perfil_alvo: 'ADMIN',
+      tipo: 'NOTA_ENTRADA_NOVA',
+      titulo,
+      mensagem,
+      sale_id: null,
+      origem: 'SEFAZ_DFE',
+      valor: 0,
+      lida: false,
+    });
+    if (error) console.warn('[notificacoes] aviso nota entrada nao gravado:', error.message);
+  } catch (err: unknown) {
+    console.warn('[notificacoes] aviso nota entrada nao gravado (SQL 261/221 rodado?):', (err as Error)?.message);
+  }
+}
+
 /**
  * Grava o AVISO da baixa na tabela notificacoes (best-effort). Chamado pelo
  * webhook do Inter (boleto unico), pelo core do sync e pela baixa de parcela.

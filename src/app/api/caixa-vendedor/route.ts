@@ -58,9 +58,11 @@ function sqlFaltando(e: any): boolean {
   return code === '42P01' || code === 'PGRST205' || /caixa_pagamentos|caixa_fechamentos_vendedor|does not exist|schema cache/i.test(msg);
 }
 
-/** Filtro do vendedor: casamento por ID OU nome (à prova de renome). */
+/** Filtro do vendedor: casamento por ID OU nome (à prova de renome).
+ *  BLOCO 262: trim (cadastro pode ter 'Selmo ' com espaço final — o espaço
+ *  já quebrou o or= do PostgREST em produção) e vírgula fora (quebra or=). */
 function filtroVendedor(vid: string, nome: string): string {
-  const nomeEsc = String(nome || '').replace(/['"\\()]/g, '');
+  const nomeEsc = String(nome || '').trim().replace(/['"\\(),]/g, '');
   return `vendedor_id.eq.${vid},vendedor.eq.${nomeEsc}`;
 }
 
@@ -452,8 +454,9 @@ export async function GET(req: NextRequest) {
       historico,
     });
   } catch (e: any) {
+    // BLOCO 262: causa real no toast em vez de erro genérico.
     console.error('[api/caixa-vendedor][GET] erro:', e?.message);
-    return NextResponse.json({ ok: false, error: 'Erro ao carregar o caixa do vendedor.' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: `Erro ao carregar o caixa do vendedor: ${String(e?.message || 'tente novamente')}` }, { status: 500 });
   }
 }
 
@@ -532,7 +535,8 @@ export async function POST(req: NextRequest) {
       if (!UUID_RE.test(vid)) return NextResponse.json({ ok: false, error: 'Vendedor invalido.' }, { status: 400 });
       const { data: u, error: uErr } = await supabase.from('app_users').select('nome').eq('id', vid).limit(1).maybeSingle();
       if (uErr || !u) return NextResponse.json({ ok: false, error: 'Vendedor nao encontrado.' }, { status: 404 });
-      const vnome = String((u as any).nome || '');
+      // BLOCO 262: trim — 'Selmo ' com espaço final vira 'Selmo' (recibo/filtro limpos)
+      const vnome = String((u as any).nome || '').trim();
 
       const probeFec = await supabase.from('caixa_fechamentos_vendedor').select('id').limit(1);
       if (probeFec.error && sqlFaltando(probeFec.error)) {
@@ -657,7 +661,25 @@ export async function POST(req: NextRequest) {
           .eq('vendedor', vnome);
         if (upErr2) throw upErr2;
       } else if (upErr) {
-        throw upErr;
+        // BLOCO 262 — CAUSA RAIZ DO "erro ao fechar": a FK antiga do SQL 118
+        // (caixa_pagamentos.fechamento_id -> caixa_fechamentos_geral) recusa o
+        // id do fechamento POR VENDEDOR (23503). O fechamento era gravado, as
+        // linhas não eram presas e cada tentativa criava um recibo duplicado.
+        // Agora: ROLLBACK do fechamento órfão (best-effort) + erro REAL com a
+        // causa no toast do dono — nunca mais "erro genérico".
+        try {
+          await supabase.from('caixa_fechamentos_vendedor').delete().eq('id', fech.id);
+        } catch { /* best-effort — o órfão é limpo pelo SQL 262 se sobrar */ }
+        console.error('[api/caixa-vendedor][FECHAR] falhou ao prender as linhas:', upErr.code, upErr.message, '| details:', upErr.details);
+        const ehFkAntiga = String(upErr.code || '') === '23503' || /foreign key|caixa_fechamentos_geral/i.test(String(upErr.message || '') + String(upErr.details || ''));
+        return NextResponse.json({
+          ok: false,
+          fase: 'PRENDENDO_LINHAS',
+          error: ehFkAntiga
+            ? 'Banco com FK antiga do caixa geral — o fechamento foi gravado e DESFEITO (nada duplicado). Rode o SQL do Bloco 262 no Supabase (arquivo /bloco262-caixa-fechar-fk.sql) e tente fechar de novo.'
+            : `Falha ao prender as linhas do fechamento (o recibo foi gravado e desfeito): ${upErr.message || 'erro de banco'}. Tente novamente.`,
+          detalheBanco: { code: upErr.code || null, message: upErr.message || null, details: upErr.details || null },
+        }, { status: 503 });
       }
 
       return NextResponse.json({
@@ -680,7 +702,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: false, error: 'Acao desconhecida.' }, { status: 400 });
   } catch (e: any) {
+    // BLOCO 262: o dono vê a CAUSA REAL no toast (antes era "erro" sem causa
+    // e o fechamento gravado ficava órfão sem ninguém saber o porquê).
     console.error('[api/caixa-vendedor][POST] erro:', e?.message);
-    return NextResponse.json({ ok: false, error: 'Erro no caixa do vendedor. Tente novamente.' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: `Erro no caixa do vendedor: ${String(e?.message || 'tente novamente')}` }, { status: 500 });
   }
 }

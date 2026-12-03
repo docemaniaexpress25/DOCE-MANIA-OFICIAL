@@ -1,18 +1,19 @@
 'use client';
 
 /**
- * BLOCO 264 — PORTAL DA LISTA DE FATURAMENTO (média −40%).
- * Revisão do BLOCO 263 com o pedido do dono reforçado:
- *   "o PDF pode ser mais simples. Lista comum um embaixo do outro,
- *    somente com o faturamento com -40%, sem nominar e nem somar o
- *    total. Isso não deve aparecer no relatório."
+ * BLOCO 265 — PORTAL DA LISTA DE FATURAMENTO (média −40%) em WORD EDITÁVEL.
+ *
+ * Pedido do dono: "lista com nome de cliente, bairro, cidade e 40% média de
+ * faturamento. Em word editável. Lista uma abaixo do outro simples."
  *
  * A tela segue o padrão dos outros portais (BLOCO 206): PIN do admin via
  * /api/notas-admin {acao:'AUTH'} e token em dm_notas_admin_token.
  *
  * Duas saídas (mesma fonte, /api/relatorios/faturamento):
- *   - GERAR PDF: baixa o PDF A4 simples — SOMENTE os valores.
- *   - COPIAR LISTA: o mesmo texto (só os valores, um embaixo do outro).
+ *   - GERAR WORD: baixa o .docx editável — tabela simples, um cliente por
+ *     linha, SEM total (regra do dono).
+ *   - COPIAR LISTA: as mesmas linhas em texto (Nome TAB Bairro TAB Cidade
+ *     TAB Valor) — cola direto no Excel/Word.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,23 +22,24 @@ import PortalPinGate from '@/components/doce/PortalPinGate';
 const TOKEN_KEY = 'dm_notas_admin_token';
 const NOME_KEY = 'dm_notas_admin_nome';
 
+type Linha = { nome: string; bairro: string; cidade: string; valor: string };
 type RespJson = {
   ok: boolean;
-  valores?: string[];
+  linhas?: Linha[];
   meta?: { clientes: number; vendas: number };
   erro?: string;
 };
 
 export default function RelatorioFaturamentoPage() {
   const [token, setToken] = useState<string | null>(null);
-  const [valores, setValores] = useState<string[] | null>(null);
+  const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [meta, setMeta] = useState<RespJson['meta'] | null>(null);
   const [carregando, setCarregando] = useState(false);
-  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [gerandoWord, setGerandoWord] = useState(false);
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
 
-  // BLOCO 264.1 — gate de PIN (mesma sessão dos portais)
+  // BLOCO 265.1 — gate de PIN (mesma sessão dos portais)
   const [pin, setPin] = useState('');
   const [pinErro, setPinErro] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
@@ -76,11 +78,11 @@ export default function RelatorioFaturamentoPage() {
         return;
       }
       const d: RespJson = await res.json().catch(() => null);
-      if (!res.ok || !d?.ok || !d.valores) {
+      if (!res.ok || !d?.ok || !d.linhas) {
         setErro(String(d?.erro || 'Não foi possível carregar a lista.'));
         return;
       }
-      setValores(d.valores);
+      setLinhas(d.linhas);
       setMeta(d.meta || null);
     } catch {
       setErro('Falha de conexão. Tente novamente.');
@@ -136,8 +138,11 @@ export default function RelatorioFaturamentoPage() {
     }
   };
 
-  // BLOCO 264.2 — texto da lista: EXATAMENTE o que vai no PDF (só valores)
-  const textoLista = valores ? valores.join('\n') : '';
+  // BLOCO 265.2 — texto da lista: mesmas linhas do Word (TAB separa colunas
+  // ao colar no Excel; no Word colar normal, uma linha abaixo da outra)
+  const textoLista = linhas
+    ? linhas.map(l => `${l.nome}\t${l.bairro}\t${l.cidade}\t${l.valor}`).join('\n')
+    : '';
 
   const copiarLista = async () => {
     if (!textoLista) return;
@@ -150,36 +155,36 @@ export default function RelatorioFaturamentoPage() {
     }
   };
 
-  const gerarPdf = async () => {
-    if (!token || gerandoPdf) return;
-    setGerandoPdf(true);
+  const gerarWord = async () => {
+    if (!token || gerandoWord) return;
+    setGerandoWord(true);
     setErro('');
     try {
-      const res = await fetch('/api/relatorios/faturamento?formato=pdf', {
+      const res = await fetch('/api/relatorios/faturamento?formato=docx', {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
       if (!res.ok) {
-        setErro('Não foi possível gerar o PDF. Tente novamente.');
+        setErro('Não foi possível gerar o Word. Tente novamente.');
         return;
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'lista-faturamento.pdf';
+      a.download = 'lista-faturamento.docx';
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch {
-      setErro('Falha ao gerar o PDF.');
+      setErro('Falha ao gerar o Word.');
     } finally {
-      setGerandoPdf(false);
+      setGerandoWord(false);
     }
   };
 
-  // BLOCO 264.3 — tela de PIN (visual único dos portais)
+  // BLOCO 265.3 — tela de PIN (visual único dos portais)
   if (!token) {
     return (
       <PortalPinGate
@@ -198,14 +203,14 @@ export default function RelatorioFaturamentoPage() {
     );
   }
 
-  // BLOCO 264.4 — tela da lista: resumo + botões + valores um embaixo do outro
+  // BLOCO 265.4 — tela da lista: resumo + botões + tabela nome/bairro/cidade/valor
   return (
     <main className="min-h-dvh bg-gradient-to-b from-slate-900 to-slate-950 p-4 sm:p-6">
-      <div className="max-w-xl mx-auto pb-10">
+      <div className="max-w-3xl mx-auto pb-10">
         <header className="mb-4">
           <h1 className="text-lg font-black text-white tracking-tight">Lista de Faturamento</h1>
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1">
-            Média por cliente · menos 40% · sem nomes · sem total
+            Cliente · bairro · cidade · média menos 40% · sem total
           </p>
         </header>
 
@@ -225,16 +230,16 @@ export default function RelatorioFaturamentoPage() {
         <div className="flex gap-2 mb-4">
           <button
             type="button"
-            onClick={() => void gerarPdf()}
-            disabled={gerandoPdf || !valores}
+            onClick={() => void gerarWord()}
+            disabled={gerandoWord || !linhas}
             className="flex-1 min-h-11 rounded-2xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider active:scale-95 transition-transform disabled:opacity-50"
           >
-            {gerandoPdf ? 'Gerando...' : 'Gerar PDF'}
+            {gerandoWord ? 'Gerando...' : 'Gerar Word'}
           </button>
           <button
             type="button"
             onClick={() => void copiarLista()}
-            disabled={!valores}
+            disabled={!linhas}
             className="flex-1 min-h-11 rounded-2xl bg-white/10 border border-white/20 text-white text-xs font-black uppercase tracking-wider active:scale-95 transition-transform disabled:opacity-50"
           >
             {copiado ? 'Copiado!' : 'Copiar lista'}
@@ -250,14 +255,33 @@ export default function RelatorioFaturamentoPage() {
           <p className="text-slate-300 text-sm font-bold mb-3">Carregando...</p>
         )}
 
-        {valores && valores.length > 0 && (
+        {linhas && linhas.length > 0 && (
           <section
-            aria-label="Lista de faturamento"
-            className="bg-white rounded-2xl p-4 sm:p-6 max-h-[70vh] overflow-y-auto"
+            aria-label="Lista de faturamento por cliente"
+            className="bg-white rounded-2xl max-h-[70vh] overflow-y-auto"
           >
-            <pre className="whitespace-pre-wrap font-mono text-[12px] leading-5 text-gray-800">
-              {textoLista}
-            </pre>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[12px]">
+                <thead className="sticky top-0 bg-gray-100">
+                  <tr className="text-left text-[10px] uppercase tracking-wider text-gray-500">
+                    <th className="py-2.5 px-3">Cliente</th>
+                    <th className="py-2.5 px-3">Bairro</th>
+                    <th className="py-2.5 px-3">Cidade</th>
+                    <th className="py-2.5 px-3 text-right">Faturamento -40%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {linhas.map((l, i) => (
+                    <tr key={i} className="border-t border-gray-100">
+                      <td className="py-2 px-3 font-bold text-gray-800">{l.nome}</td>
+                      <td className="py-2 px-3 text-gray-600">{l.bairro}</td>
+                      <td className="py-2 px-3 text-gray-600">{l.cidade}</td>
+                      <td className="py-2 px-3 text-right text-gray-800">{l.valor}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
 

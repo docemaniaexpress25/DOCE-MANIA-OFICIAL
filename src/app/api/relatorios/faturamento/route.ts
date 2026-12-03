@@ -1,21 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import {
+  AlignmentType,
+  Document,
+  Packer,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from 'docx';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest, verifySessionToken } from '@/lib/session';
 
 /**
- * BLOCO 264 — RELATÓRIO DE FATURAMENTO: LISTA SIMPLES (média −40%).
- * Revisão do BLOCO 263 com o pedido do dono reforçado:
- *   "o PDF pode ser mais simples. Lista comum um embaixo do outro,
- *    somente com o faturamento com -40%, sem nominar e nem somar o
- *    total. Isso não deve aparecer no relatório."
+ * BLOCO 265 — RELATÓRIO DE FATURAMENTO EM WORD EDITÁVEL (.docx).
  *
- * Ou seja: o relatório é UMA LISTA COMUM DE VALORES — nada mais.
- *   - SEM nome de cliente;
- *   - SEM bairro;
- *   - SEM total;
- *   - SEM título, data ou rodapé.
- * Apenas os valores, um embaixo do outro, do maior para o menor.
+ * Pedido do dono (corrigindo os BLOCOS 263/264):
+ *   "eu quero lista com nome de cliente, bairro, cidade e 40% média de
+ *    faturamento. Em word editável. Lista uma abaixo do outro simples."
+ *
+ * Ou seja: UMA TABELA SIMPLES, um cliente em cada linha (uma abaixo da
+ * outra), com 4 colunas:
+ *   CLIENTE | BAIRRO | CIDADE | FATURAMENTO (-40%)
+ * SEM soma total no relatório (regra do BLOCO 264 mantida). O .docx é
+ * editável no Word/Google Docs — o dono pode alterar como quiser.
  *
  * Como a conta é feita (por cliente):
  *   media    = soma(valor_total de TODAS as vendas) ÷ nº de vendas
@@ -23,10 +33,13 @@ import { sessionFromRequest, verifySessionToken } from '@/lib/session';
  * Contam TODAS as vendas com cliente (PAGO e PENDENTE) — "se tem 13 vendas,
  * soma tudo e divide por 13".
  *
+ * Ordenação: bairro (A-Z), depois cidade, depois nome do cliente. Clientes
+ * sem bairro ficam no FINAL (bairro "-").
+ *
  * Entrega:
- *   GET ?formato=pdf  (padrão) → PDF A4 simples (pdf-lib): só os valores.
- *   GET ?formato=json          → mesmos valores para /relatorio-faturamento
- *                              mostrar/copiar em TEXTO.
+ *   GET ?formato=docx  (padrão) → Word editável (.docx) com a tabela.
+ *   GET ?formato=json           → mesmas linhas para /relatorio-faturamento
+ *                              mostrar/copiar.
  *
  * Auth: MESMA sessão dos portais (token ADMIN via /api/notas-admin AUTH) —
  * header Bearer OU ?token=. Preview local (sem service key): devBridge
@@ -35,12 +48,12 @@ import { sessionFromRequest, verifySessionToken } from '@/lib/session';
 
 const LOTE = 1000;
 
-// BLOCO 264.1 — moeda pt-BR sem depender de ICU do servidor
+// BLOCO 265.1 — moeda pt-BR sem depender de ICU do servidor
 function moeda(v: number): string {
   return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-// BLOCO 264.2 — leitura paginada (Supabase devolve no máximo 1000 por chamada)
+// BLOCO 265.2 — leitura paginada (Supabase devolve no máximo 1000 por chamada)
 async function buscarTudo(sb: any, tabela: string, colunas: string): Promise<any[]> {
   const saida: any[] = [];
   let de = 0;
@@ -55,12 +68,17 @@ async function buscarTudo(sb: any, tabela: string, colunas: string): Promise<any
   return saida;
 }
 
+// BLOCO 265.3 — texto limpo (espacos duplicados somem)
+function limpa(s: string | null | undefined): string {
+  return String(s || '').replace(/\s+/g, ' ').trim();
+}
+
 export async function GET(req: NextRequest) {
   // ponte do preview local (sem service key -> produção)
   const bridge = await devBridge(req);
   if (bridge) return bridge;
 
-  // BLOCO 264.3 — sessão ADMIN: header Bearer OU ?token=
+  // BLOCO 265.4 — sessão ADMIN: header Bearer OU ?token=
   const tokenQuery = req.nextUrl.searchParams.get('token');
   const sessao = sessionFromRequest(req) || verifySessionToken(tokenQuery);
   if (!sessao || sessao.perfil !== 'ADMIN') {
@@ -73,11 +91,15 @@ export async function GET(req: NextRequest) {
   try {
     const sb = getServiceClient();
 
-    // BLOCO 264.4 — leitura das duas tabelas (clients p/ achar o cliente, sales p/ os valores)
-    const clients = await buscarTudo(sb, 'clients', 'id');
+    // BLOCO 265.5 — leitura das duas tabelas
+    const clients = await buscarTudo(
+      sb,
+      'clients',
+      'id,nome_fantasia,razao_social,bairro,endereco_municipio',
+    );
     const sales = await buscarTudo(sb, 'sales', 'client_id,valor_total');
 
-    // BLOCO 264.5 — soma e nº de vendas por cliente (TODAS as vendas)
+    // BLOCO 265.6 — soma e nº de vendas por cliente (TODAS as vendas)
     const porCliente = new Map<string, { n: number; soma: number }>();
     for (const s of sales as Array<{ client_id: string | null; valor_total: number | string | null }>) {
       if (!s.client_id) continue;
@@ -86,50 +108,111 @@ export async function GET(req: NextRequest) {
       acc.soma += Number(s.valor_total) || 0;
       porCliente.set(s.client_id, acc);
     }
-    const idsClientes = new Set((clients as Array<{ id: string }>).map(c => c.id));
+    const indiceClients = new Map(
+      (clients as Array<Record<string, string | null>>).map(c => [String(c.id), c]),
+    );
 
-    // BLOCO 264.6 — lista SIMPLES: média −40% de cada cliente, do maior p/ o menor.
-    // Nomes e bairros NÃO entram no relatório (pedido do dono).
-    const valores = Array.from(porCliente.entries())
-      .filter(([cid]) => idsClientes.has(cid))
-      .map(([, acc]) => (acc.soma / acc.n) * 0.6)
-      .sort((a, b) => b - a)
-      .map(moeda);
-
-    const meta = {
-      clientes: porCliente.size,
-      vendas: sales.length,
+    // BLOCO 265.7 — monta as linhas: nome | bairro | cidade | média −40%
+    const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const bairroTexto = (b: string | null) => {
+      const t = limpa(b).toUpperCase();
+      return !t || t === '0' || t === 'O' ? '-' : t; // sujeira do cadastro -> "-"
     };
+    const linhas = [] as Array<{
+      nome: string;
+      bairro: string;
+      cidade: string;
+      valor: string;
+      ob: string;
+      oc: string;
+      on: string;
+    }>;
+    porCliente.forEach((acc, cid) => {
+      const c = indiceClients.get(cid);
+      if (!c) return; // cliente não existe mais no cadastro
+      const nome = limpa(c.nome_fantasia) || limpa(c.razao_social) || '(SEM NOME)';
+      const bairro = bairroTexto(c.bairro);
+      const cidade = limpa(c.endereco_municipio).toUpperCase() || '-';
+      linhas.push({
+        nome,
+        bairro,
+        cidade,
+        valor: moeda((acc.soma / acc.n) * 0.6),
+        ob: semAcento(bairro),
+        oc: semAcento(cidade),
+        on: semAcento(nome),
+      });
+    });
 
-    // BLOCO 264.7 — JSON para a página (texto editável/copiável)
-    const formato = (req.nextUrl.searchParams.get('formato') || 'pdf').toLowerCase();
+    // BLOCO 265.8 — ordena: bairro (A-Z, sem bairro vai pro fim), cidade, nome
+    linhas.sort((a, b) => {
+      const ra = a.ob === '-' ? 1 : 0;
+      const rb = b.ob === '-' ? 1 : 0;
+      return ra - rb || a.ob.localeCompare(b.ob, 'pt-BR') || a.oc.localeCompare(b.oc, 'pt-BR') || a.on.localeCompare(b.on, 'pt-BR');
+    });
+
+    const meta = { clientes: linhas.length, vendas: sales.length };
+
+    // BLOCO 265.9 — JSON para a página (tabela + copiar)
+    const formato = (req.nextUrl.searchParams.get('formato') || 'docx').toLowerCase();
     if (formato === 'json') {
-      return NextResponse.json({ ok: true, meta, valores });
+      return NextResponse.json({
+        ok: true,
+        meta,
+        linhas: linhas.map(l => ({ nome: l.nome, bairro: l.bairro, cidade: l.cidade, valor: l.valor })),
+      });
     }
 
-    // BLOCO 264.8 — PDF SIMPLES: SOMENTE os valores, um embaixo do outro.
-    // Sem título, sem nomes, sem bairros, sem total, sem data (pedido do dono).
-    const pdf = await PDFDocument.create();
-    const helv = await pdf.embedFont(StandardFonts.Helvetica);
-    const A4: [number, number] = [595.28, 841.89];
-    const margem = 56;
-    const entreLinha = 15;
-    let page = pdf.addPage(A4);
-    let y = A4[1] - margem;
-    for (const v of valores) {
-      if (y < margem) {
-        page = pdf.addPage(A4);
-        y = A4[1] - margem;
-      }
-      page.drawText(v, { x: margem, y, size: 11, font: helv, color: rgb(0.25, 0.25, 0.25) });
-      y -= entreLinha;
-    }
-    const bytes = await pdf.save();
-    return new Response(Buffer.from(bytes), {
+    // BLOCO 265.10 — WORD EDITÁVEL (.docx): tabela simples, um cliente por linha.
+    // SEM soma total (regra do dono). Cabeçalho repete em cada página.
+    const larguras = [40, 22, 22, 16];
+    const celula = (
+      texto: string,
+      opts: { bold?: boolean; fill?: string; right?: boolean; largura: number },
+    ) =>
+      new TableCell({
+        width: { size: opts.largura, type: WidthType.PERCENTAGE },
+        margins: { top: 60, bottom: 60, left: 100, right: 100 },
+        ...(opts.fill ? { shading: { type: ShadingType.CLEAR, fill: opts.fill } } : {}),
+        children: [
+          new Paragraph({
+            alignment: opts.right ? AlignmentType.RIGHT : AlignmentType.LEFT,
+            children: [new TextRun({ text: texto, bold: !!opts.bold, size: 20 })],
+          }),
+        ],
+      });
+
+    const cabecalho = new TableRow({
+      tableHeader: true,
+      children: [
+        celula('CLIENTE', { bold: true, fill: 'EFEFEF', largura: larguras[0] }),
+        celula('BAIRRO', { bold: true, fill: 'EFEFEF', largura: larguras[1] }),
+        celula('CIDADE', { bold: true, fill: 'EFEFEF', largura: larguras[2] }),
+        celula('FATURAMENTO -40%', { bold: true, fill: 'EFEFEF', right: true, largura: larguras[3] }),
+      ],
+    });
+
+    const corpo = linhas.map(l =>
+      new TableRow({
+        children: [
+          celula(l.nome, { largura: larguras[0] }),
+          celula(l.bairro, { largura: larguras[1] }),
+          celula(l.cidade, { largura: larguras[2] }),
+          celula(l.valor, { right: true, largura: larguras[3] }),
+        ],
+      }),
+    );
+
+    const doc = new Document({
+      styles: { default: { document: { run: { font: 'Calibri', size: 20 } } } },
+      sections: [{ children: [new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [cabecalho, ...corpo] })] }],
+    });
+    const buf = await Packer.toBuffer(doc);
+    return new Response(Buffer.from(buf), {
       status: 200,
       headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': 'inline; filename="lista-faturamento.pdf"',
+        'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'content-disposition': 'attachment; filename="lista-faturamento.docx"',
         'cache-control': 'no-store',
       },
     });

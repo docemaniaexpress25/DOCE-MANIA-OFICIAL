@@ -28,9 +28,17 @@ import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/s
  * certa. Produto sem NCM hoje sai com o código genérico 21069090.
  *
  * GET   /api/produtos-fiscal              -> todos os produtos + contagens
- * PATCH /api/produtos-fiscal { id, nome?, codigo?, codigo_especial_gb?, ncm?,
- *                              cest?, cfop?, ean?, unidade?, origem? }
+ * PATCH /api/produtos-fiscal { id, nome?, codigo?, codigo_especial_gb? (ou
+ *                              codigoEspecialGb — BLOCO 267), ncm?, cest?,
+ *                              cfop?, ean?, unidade?, origem? }
  *                                        -> grava e devolve o produto atualizado
+ *
+ * BLOCO 267 (dono: "ERRO AO EDITAR PRODUTOS NO PORTAL PRODUTOS FISCAIS"):
+ * CAUSA RAIZ — a planilha /fiscal-produtos sempre enviou o campo GB como
+ * `codigoEspecialGb` (camelCase) e esta API só aceitava `codigo_especial_gb`
+ * (snake_case). Resultado: editar SÓ a coluna Cód. GB devolvia
+ * "Nada para salvar." e editar junto com outros campos descartava o GB
+ * silenciosamente. Agora as DUAS grafias são aceitas (normalização no PATCH).
  *
  * Auth: MESMA SESSÃO do portal fiscal (/notas) — POST /api/notas-admin
  * { acao:'AUTH', pin } gera o token ADMIN e esta rota só aceita sessão
@@ -56,6 +64,8 @@ interface FiscalPatch {
   nome?: unknown;
   codigo?: unknown;
   codigo_especial_gb?: unknown;
+  /** BLOCO 267: alias camelCase que a planilha envia — normalizado antes de validar. */
+  codigoEspecialGb?: unknown;
   ncm?: unknown;
   cest?: unknown;
   cfop?: unknown;
@@ -193,7 +203,15 @@ export async function PATCH(req: NextRequest) {
   const id = String((body as Record<string, unknown>).id ?? '');
   if (!id) return BAD(400, 'Faltou o id do produto.');
 
-  const { dados, erro } = validaFiscal(body as FiscalPatch);
+  // BLOCO 267: aceita `codigoEspecialGb` (camelCase da planilha) além do
+  // `codigo_especial_gb` (snake_case canônico) — quem chega em camelCase é
+  // normalizado ANTES de validar, senão o cód. GB era ignorado no PATCH.
+  const corpo = body as FiscalPatch & Record<string, unknown>;
+  if (corpo.codigo_especial_gb === undefined && corpo.codigoEspecialGb !== undefined) {
+    corpo.codigo_especial_gb = corpo.codigoEspecialGb;
+  }
+
+  const { dados, erro } = validaFiscal(corpo);
   if (erro) return BAD(400, erro);
   if (Object.keys(dados).length === 0) return BAD(400, 'Nada para salvar.');
 

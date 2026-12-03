@@ -16,6 +16,13 @@
  * âmbar na alteração, ENTER salva a linha, SALVAR TUDO grava tudo). Nome
  * vazio é recusado (obrigatório no catálogo/PDV/NF), máx. 120 caracteres.
  *
+ * BLOCO 267 (dono: "ERRO AO EDITAR PRODUTOS NO PORTAL PRODUTOS FISCAIS"):
+ * a coluna Cód. GB NUNCA gravou — a planilha enviava `codigoEspecialGb`
+ * (camelCase) e a API só aceitava `codigo_especial_gb` (snake_case): editar
+ * só o GB dava "Nada para salvar." e com outros campos o GB era descartado.
+ * O PATCH agora envia a chave canônica da API (a API também aceita as duas
+ * grafias, cobrindo navegadores com a página antiga em cache).
+ *
  * MESMA linguagem do PORTAL FISCAL (/notas) e do PORTAL DE ENTRADAS (/entradas):
  *  - PIN do admin (6 dígitos) — MESMA SESSÃO do portal fiscal (token /notas);
  *  - TABELA PLANILHA: TODO o catálogo, uma linha por produto, campos editáveis
@@ -323,7 +330,11 @@ export default function PortalProdutosFiscaisPage() {
       if (alteradoDe(p, c)) {
         const err = erroDeCampo(c, valorDe(p, c));
         if (err) { setLinha(prev => ({ ...prev, [p.id]: { erro: `${c.toUpperCase()}: ${err}` } })); return false; }
-        patch[c] = valorDe(p, c);
+        // BLOCO 267: a API espera `codigo_especial_gb` (snake_case) — o campo
+        // da linha é camelCase (`codigoEspecialGb`) e era descartado no PATCH
+        // ("Nada para salvar." quando era o único campo alterado, ou gravação
+        // parcial com o resto). Conversão única aqui, na montagem do corpo.
+        patch[c === 'codigoEspecialGb' ? 'codigo_especial_gb' : c] = valorDe(p, c);
       }
     }
     if (Object.keys(patch).length === 0) return true;

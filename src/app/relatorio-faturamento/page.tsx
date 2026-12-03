@@ -1,19 +1,18 @@
 'use client';
 
 /**
- * BLOCO 263 — PORTAL DO RELATÓRIO DE FATURAMENTO POR BAIRRO (média −40%).
- *
- * Pedido do dono: lista de TODOS os clientes (média de faturamento = soma
- * das vendas ÷ nº de vendas, MENOS 40%), separada por bairro, em PDF simples:
- * "lista comum um embaixo do outro, somente com o faturamento com -40%,
- * sem nominar e sem somar o total".
+ * BLOCO 264 — PORTAL DA LISTA DE FATURAMENTO (média −40%).
+ * Revisão do BLOCO 263 com o pedido do dono reforçado:
+ *   "o PDF pode ser mais simples. Lista comum um embaixo do outro,
+ *    somente com o faturamento com -40%, sem nominar e nem somar o
+ *    total. Isso não deve aparecer no relatório."
  *
  * A tela segue o padrão dos outros portais (BLOCO 206): PIN do admin via
  * /api/notas-admin {acao:'AUTH'} e token em dm_notas_admin_token.
  *
- * Duas saídas (mesma fonte, /api/relatorios/faturamento-bairro):
- *   - GERAR PDF: baixa o PDF A4 simples (sem nomes, sem total).
- *   - COPIAR LISTA: texto editável da mesma lista (sem nomes, sem total).
+ * Duas saídas (mesma fonte, /api/relatorios/faturamento):
+ *   - GERAR PDF: baixa o PDF A4 simples — SOMENTE os valores.
+ *   - COPIAR LISTA: o mesmo texto (só os valores, um embaixo do outro).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -22,24 +21,23 @@ import PortalPinGate from '@/components/doce/PortalPinGate';
 const TOKEN_KEY = 'dm_notas_admin_token';
 const NOME_KEY = 'dm_notas_admin_nome';
 
-type GrupoBairro = { nome: string; valores: string[] };
 type RespJson = {
   ok: boolean;
-  bairros?: GrupoBairro[];
-  meta?: { bairros: number; clientes: number; vendas: number };
+  valores?: string[];
+  meta?: { clientes: number; vendas: number };
   erro?: string;
 };
 
 export default function RelatorioFaturamentoPage() {
   const [token, setToken] = useState<string | null>(null);
-  const [grupos, setGrupos] = useState<GrupoBairro[] | null>(null);
+  const [valores, setValores] = useState<string[] | null>(null);
   const [meta, setMeta] = useState<RespJson['meta'] | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
 
-  // BLOCO 263.1 — gate de PIN (mesma sessão dos portais)
+  // BLOCO 264.1 — gate de PIN (mesma sessão dos portais)
   const [pin, setPin] = useState('');
   const [pinErro, setPinErro] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
@@ -64,7 +62,7 @@ export default function RelatorioFaturamentoPage() {
     setCarregando(true);
     setErro('');
     try {
-      const res = await fetch('/api/relatorios/faturamento-bairro?formato=json', {
+      const res = await fetch('/api/relatorios/faturamento?formato=json', {
         headers: { Authorization: `Bearer ${t}` },
         cache: 'no-store',
       });
@@ -78,11 +76,11 @@ export default function RelatorioFaturamentoPage() {
         return;
       }
       const d: RespJson = await res.json().catch(() => null);
-      if (!res.ok || !d?.ok || !d.bairros) {
-        setErro(String(d?.erro || 'Não foi possível carregar o relatório.'));
+      if (!res.ok || !d?.ok || !d.valores) {
+        setErro(String(d?.erro || 'Não foi possível carregar a lista.'));
         return;
       }
-      setGrupos(d.bairros);
+      setValores(d.valores);
       setMeta(d.meta || null);
     } catch {
       setErro('Falha de conexão. Tente novamente.');
@@ -138,10 +136,8 @@ export default function RelatorioFaturamentoPage() {
     }
   };
 
-  // BLOCO 263.2 — texto da lista (mesma lista do PDF, sem nomes e sem total)
-  const textoLista = grupos
-    ? grupos.map(g => [g.nome, ...g.valores].join('\n')).join('\n\n')
-    : '';
+  // BLOCO 264.2 — texto da lista: EXATAMENTE o que vai no PDF (só valores)
+  const textoLista = valores ? valores.join('\n') : '';
 
   const copiarLista = async () => {
     if (!textoLista) return;
@@ -159,7 +155,7 @@ export default function RelatorioFaturamentoPage() {
     setGerandoPdf(true);
     setErro('');
     try {
-      const res = await fetch('/api/relatorios/faturamento-bairro?formato=pdf', {
+      const res = await fetch('/api/relatorios/faturamento?formato=pdf', {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
@@ -171,7 +167,7 @@ export default function RelatorioFaturamentoPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'faturamento-por-bairro.pdf';
+      a.download = 'lista-faturamento.pdf';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -183,12 +179,12 @@ export default function RelatorioFaturamentoPage() {
     }
   };
 
-  // BLOCO 263.3 — tela de PIN (visual único dos portais)
+  // BLOCO 264.3 — tela de PIN (visual único dos portais)
   if (!token) {
     return (
       <PortalPinGate
-        titulo="Relatório de Faturamento"
-        subtitulo="Média por bairro · menos 40%"
+        titulo="Lista de Faturamento"
+        subtitulo="Média por cliente · menos 40%"
         icone="fa-chart-pie"
         accent="bg-emerald-600"
         pin={pin}
@@ -202,25 +198,19 @@ export default function RelatorioFaturamentoPage() {
     );
   }
 
-  // BLOCO 263.4 — tela do relatório: resumo + botões + lista em texto
+  // BLOCO 264.4 — tela da lista: resumo + botões + valores um embaixo do outro
   return (
     <main className="min-h-dvh bg-gradient-to-b from-slate-900 to-slate-950 p-4 sm:p-6">
       <div className="max-w-xl mx-auto pb-10">
         <header className="mb-4">
-          <h1 className="text-lg font-black text-white tracking-tight">
-            Faturamento por Bairro
-          </h1>
+          <h1 className="text-lg font-black text-white tracking-tight">Lista de Faturamento</h1>
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1">
             Média por cliente · menos 40% · sem nomes · sem total
           </p>
         </header>
 
         {meta && (
-          <div className="grid grid-cols-3 gap-2 mb-4">
-            <div className="bg-white/5 border border-white/10 rounded-2xl py-3 text-center">
-              <p className="text-xl font-black text-white">{meta.bairros}</p>
-              <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Bairros</p>
-            </div>
+          <div className="grid grid-cols-2 gap-2 mb-4">
             <div className="bg-white/5 border border-white/10 rounded-2xl py-3 text-center">
               <p className="text-xl font-black text-white">{meta.clientes}</p>
               <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Clientes</p>
@@ -236,7 +226,7 @@ export default function RelatorioFaturamentoPage() {
           <button
             type="button"
             onClick={() => void gerarPdf()}
-            disabled={gerandoPdf || !grupos}
+            disabled={gerandoPdf || !valores}
             className="flex-1 min-h-11 rounded-2xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider active:scale-95 transition-transform disabled:opacity-50"
           >
             {gerandoPdf ? 'Gerando...' : 'Gerar PDF'}
@@ -244,7 +234,7 @@ export default function RelatorioFaturamentoPage() {
           <button
             type="button"
             onClick={() => void copiarLista()}
-            disabled={!grupos}
+            disabled={!valores}
             className="flex-1 min-h-11 rounded-2xl bg-white/10 border border-white/20 text-white text-xs font-black uppercase tracking-wider active:scale-95 transition-transform disabled:opacity-50"
           >
             {copiado ? 'Copiado!' : 'Copiar lista'}
@@ -260,9 +250,9 @@ export default function RelatorioFaturamentoPage() {
           <p className="text-slate-300 text-sm font-bold mb-3">Carregando...</p>
         )}
 
-        {grupos && (
+        {valores && valores.length > 0 && (
           <section
-            aria-label="Lista de faturamento por bairro"
+            aria-label="Lista de faturamento"
             className="bg-white rounded-2xl p-4 sm:p-6 max-h-[70vh] overflow-y-auto"
           >
             <pre className="whitespace-pre-wrap font-mono text-[12px] leading-5 text-gray-800">

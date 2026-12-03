@@ -229,7 +229,18 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
   const [selectedClient, setSelectedClient] = useState<Client | null>(() => loadLocalState('v_selectedClient', null));
   // Pre-venda: modo de atendimento escolhido ao abrir o cliente (Edipo)
   const [modoSheet, setModoSheet] = useState<Client | null>(null);
-  const [modoAtendimento, setModoAtendimento] = useState<'PRONTA' | 'PRE_VENDA'>('PRONTA');
+  // BLOCO 268 (bug grave do dono: "refresh na pré-venda volta no PDV buscando
+  // itens da PRONTA ENTREGA"): o selectedClient JÁ sobrevivia ao refresh
+  // (v_selectedClient — PDV reabria sozinho) mas o MODO voltava sempre
+  // 'PRONTA': o PDV reabria consultando a CARGA da van (saldo de pronta
+  // entrega) em vez do ESTOQUE CENTRAL da pré-venda, o carrinho do pedido
+  // (gravado POR MODO: pdv_pre_venda_cart_*) não voltava e o vendedor podia
+  // registrar a venda no modo ERRADO. O modo agora é persistido junto com o
+  // cliente e validado na leitura (só aceita PRONTA/PRE_VENDA).
+  const [modoAtendimento, setModoAtendimento] = useState<'PRONTA' | 'PRE_VENDA'>(() => {
+    const m = loadLocalState<string>('v_modoAtendimento', 'PRONTA');
+    return m === 'PRE_VENDA' ? 'PRE_VENDA' : 'PRONTA';
+  });
   // BLOCO 122 (fluxo de 8 telas): o documento (NF-e/NFC-e/cupom) passou a ser
   // escolhido DENTRO do PDV (tela 4) — o notaSheet/painéis antigos saíram.
   // notaModo/nfcCpfModo sobrevivem só para o caso da van SEM NF (cupom forçado).
@@ -314,6 +325,9 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
 
   useEffect(() => { saveLocalState('v_activeTab', activeTab); }, [activeTab]);
   useEffect(() => { saveLocalState('v_selectedClient', selectedClient); }, [selectedClient]);
+  // BLOCO 268: o modo do atendimento grava junto com o cliente — refresh
+  // reabre o PDV no MESMO modo (pré-venda continua pré-venda, com carrinho).
+  useEffect(() => { saveLocalState('v_modoAtendimento', modoAtendimento); }, [modoAtendimento]);
   useEffect(() => { saveLocalState('v_viewingSale', viewingSale); }, [viewingSale]);
 
   useEffect(() => { saveLocalState(`v_dismissed_risk_${user.id}`, dismissedClientRiskIds); }, [dismissedClientRiskIds, user.id]);
@@ -1428,13 +1442,16 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
       <PDV
         /* BLOCO 122: key por cliente+modo — cada atendimento nasce limpo e no modo certo */
         key={`${pdvClient.id}_${modoAtendimento}`}
-        client={pdvClient} products={products} minhaCarga={minhaCarga} vendedorId={user.id} onCancel={() => setSelectedClient(null)}
+        client={pdvClient} products={products} minhaCarga={minhaCarga} vendedorId={user.id} onCancel={() => { setSelectedClient(null); setModoAtendimento('PRONTA'); /* BLOCO 268: nao deixa modo velho no storage */ }}
         onFinish={(finishedSale) => {
           // BLOCO 35: cliente ATENDIDO — card cinza na rota na hora (inclusive pre-venda)
+          // BLOCO 268: captura o modo ANTES de limpar e reseta o persistido
+          const eraPreVenda = modoAtendimento === 'PRE_VENDA';
           markClienteAtendido(finishedSale?.clientId || selectedClient.id);
           setSelectedClient(null);
+          setModoAtendimento('PRONTA');
           setActiveTab('ROTEIRO');
-          showToast(modoAtendimento === 'PRE_VENDA' ? "Pedido de pre-venda registrado!" : "Venda realizada com sucesso!", 'success');
+          showToast(eraPreVenda ? "Pedido de pre-venda registrado!" : "Venda realizada com sucesso!", 'success');
         }}
         processSale={processSale} processPreVenda={processPreVenda} modoVenda={modoAtendimento} margemMinima={margemMinima} margemMinimaAtiva={margemMinimaAtiva} pix1Name={pix1Name} pix1Code={pix1Code} pix2Name={pix2Name} pix2Code={pix2Code}
         /* BLOCO 29/64: catálogo pelo estoque do modo — fluxo novo geral (todos os

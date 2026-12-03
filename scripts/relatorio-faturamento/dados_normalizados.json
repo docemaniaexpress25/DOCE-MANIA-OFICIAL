@@ -1,0 +1,5514 @@
+{
+  "geradoEm": "02/12/2026, 20:57:58",
+  "totalClientes": 375,
+  "clientesSemVendas": 36,
+  "totalVendas": 1719,
+  "somaTotalVendas": 809719.7399999996,
+  "faturamentoMedioGeral": 471.0411518324605,
+  "totalLiquidoGeral": 107458.82943994082,
+  "qtdeBairros": 116,
+  "resumoBairros": [
+    {
+      "bairro": "Centro",
+      "qtdeClientes": 55,
+      "qtdeComVendas": 51,
+      "somaMediasLiquidas": 14796.295314518813
+    },
+    {
+      "bairro": "Cinquentenário",
+      "qtdeClientes": 12,
+      "qtdeComVendas": 10,
+      "somaMediasLiquidas": 6768.319049071618
+    },
+    {
+      "bairro": "(SEM BAIRRO)",
+      "qtdeClientes": 31,
+      "qtdeComVendas": 27,
+      "somaMediasLiquidas": 6344.214495604395
+    },
+    {
+      "bairro": "Rio Branco",
+      "qtdeClientes": 13,
+      "qtdeComVendas": 12,
+      "somaMediasLiquidas": 4048.871377272728
+    },
+    {
+      "bairro": "São Pelegrino",
+      "qtdeClientes": 11,
+      "qtdeComVendas": 11,
+      "somaMediasLiquidas": 3332.4575999999997
+    },
+    {
+      "bairro": "Tainhas",
+      "qtdeClientes": 5,
+      "qtdeComVendas": 5,
+      "somaMediasLiquidas": 3322.5019999999995
+    },
+    {
+      "bairro": "Desvio Rizzo",
+      "qtdeClientes": 14,
+      "qtdeComVendas": 14,
+      "somaMediasLiquidas": 2486.7432265892007
+    },
+    {
+      "bairro": "Lajeado Grande",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 2064.9455
+    },
+    {
+      "bairro": "Sede Distrital de Cazuza Ferreira",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1988.601
+    },
+    {
+      "bairro": "Esplanada",
+      "qtdeClientes": 13,
+      "qtdeComVendas": 12,
+      "somaMediasLiquidas": 1979.1782623709623
+    },
+    {
+      "bairro": "Salgado Filho",
+      "qtdeClientes": 7,
+      "qtdeComVendas": 7,
+      "somaMediasLiquidas": 1929.4727388591796
+    },
+    {
+      "bairro": "Apanhador",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1801.6999999999998
+    },
+    {
+      "bairro": "Pio X",
+      "qtdeClientes": 4,
+      "qtdeComVendas": 4,
+      "somaMediasLiquidas": 1606.3735000000001
+    },
+    {
+      "bairro": "O (conferir cadastro)",
+      "qtdeClientes": 9,
+      "qtdeComVendas": 8,
+      "somaMediasLiquidas": 1574.9779999999998
+    },
+    {
+      "bairro": "Porteirinha",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 1363.0469999999998
+    },
+    {
+      "bairro": "Osvaldo Kroeff",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1272.9450000000002
+    },
+    {
+      "bairro": "Marechal Floriano",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1225.1180000000002
+    },
+    {
+      "bairro": "Aratinga",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1217.019
+    },
+    {
+      "bairro": "São Caetano",
+      "qtdeClientes": 5,
+      "qtdeComVendas": 5,
+      "somaMediasLiquidas": 1193.1291571428574
+    },
+    {
+      "bairro": "Lageado Grande",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 1175.241
+    },
+    {
+      "bairro": "Bela Vista",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 1155.906
+    },
+    {
+      "bairro": "Santa Lúcia",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1149.6035
+    },
+    {
+      "bairro": "Exposição",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1138.8011538461537
+    },
+    {
+      "bairro": "Serrano",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1085.2312857142856
+    },
+    {
+      "bairro": "São José",
+      "qtdeClientes": 4,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1069.3599230769232
+    },
+    {
+      "bairro": "Parque",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 1042.092
+    },
+    {
+      "bairro": "Cipó",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1029.196
+    },
+    {
+      "bairro": "Rincão",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1025.964
+    },
+    {
+      "bairro": "São Valentim",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 1002.8039999999999
+    },
+    {
+      "bairro": "Campo do Meio",
+      "qtdeClientes": 4,
+      "qtdeComVendas": 4,
+      "somaMediasLiquidas": 985.447
+    },
+    {
+      "bairro": "Santa Corona",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 968.5219999999999
+    },
+    {
+      "bairro": "Cruzeiro",
+      "qtdeClientes": 7,
+      "qtdeComVendas": 7,
+      "somaMediasLiquidas": 914.1009153846152
+    },
+    {
+      "bairro": "São Victor Cohab",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 865.3364331797235
+    },
+    {
+      "bairro": "Nossa Senhora de Fátima",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 806.358
+    },
+    {
+      "bairro": "Tuiuti",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 797.802
+    },
+    {
+      "bairro": "Rondinha",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 788.528
+    },
+    {
+      "bairro": "Santa Catarina",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 785.5908
+    },
+    {
+      "bairro": "Santa Isabel",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 782.518
+    },
+    {
+      "bairro": "Jardelino Ramos",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 771.9380000000001
+    },
+    {
+      "bairro": "Forqueta",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 770.0512857142858
+    },
+    {
+      "bairro": "Vila Lobos",
+      "qtdeClientes": 7,
+      "qtdeComVendas": 7,
+      "somaMediasLiquidas": 762.1965357142858
+    },
+    {
+      "bairro": "Unidos",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 748.5579999999999
+    },
+    {
+      "bairro": "Jacarezinho",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 727.848
+    },
+    {
+      "bairro": "São Leopoldo",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 726.1779999999999
+    },
+    {
+      "bairro": "Vila Santana",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 710.982
+    },
+    {
+      "bairro": "Rota do Sol",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 700.941
+    },
+    {
+      "bairro": "Nova Pádua",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 678.0445333333333
+    },
+    {
+      "bairro": "Esperança",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 672.9780000000001
+    },
+    {
+      "bairro": "Jardim Iracema",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 668.0238
+    },
+    {
+      "bairro": "Imigrante",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 662.967
+    },
+    {
+      "bairro": "Industrial",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 662.8679999999999
+    },
+    {
+      "bairro": "Pedras Brancas",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 642.4499999999999
+    },
+    {
+      "bairro": "Samuara",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 601.6846666666667
+    },
+    {
+      "bairro": "Presidente Vargas",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 578.616
+    },
+    {
+      "bairro": "São Roque",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 574.98
+    },
+    {
+      "bairro": "São Pedro",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 573.77575
+    },
+    {
+      "bairro": "Barra do Jacaré",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 552.18
+    },
+    {
+      "bairro": "Distrito Sede",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 541.882
+    },
+    {
+      "bairro": "Vila Nova",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 541.158
+    },
+    {
+      "bairro": "Medianeira",
+      "qtdeClientes": 4,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 535.1944000000001
+    },
+    {
+      "bairro": "Floresta",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 521.121
+    },
+    {
+      "bairro": "Brandalise",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 513.6943333333334
+    },
+    {
+      "bairro": "Flores",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 513.1800000000001
+    },
+    {
+      "bairro": "São Francisco",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 509.99399999999997
+    },
+    {
+      "bairro": "Polo",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 508.638
+    },
+    {
+      "bairro": "Várzea do Cedro",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 481.875
+    },
+    {
+      "bairro": "Petrópolis",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 473.024
+    },
+    {
+      "bairro": "Monte Pasqual",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 467.814
+    },
+    {
+      "bairro": "Aparecida",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 466.3271857142857
+    },
+    {
+      "bairro": "Kayser",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 465.309
+    },
+    {
+      "bairro": "Primeiro Distrito",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 458.418
+    },
+    {
+      "bairro": "Vila São João 1º Distrito",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 457.926
+    },
+    {
+      "bairro": "Planalto",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 439.032
+    },
+    {
+      "bairro": "Vicentina",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 416.856
+    },
+    {
+      "bairro": "Britadeira",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 404.01
+    },
+    {
+      "bairro": "Jardim América",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 377.937
+    },
+    {
+      "bairro": "Nossa Senhora de Lourdes",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 377.748
+    },
+    {
+      "bairro": "Campos da serra",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 370.728
+    },
+    {
+      "bairro": "Nossa Senhora das Graças",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 347.0966538461538
+    },
+    {
+      "bairro": "Granja União",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 338.139
+    },
+    {
+      "bairro": "Belvedere",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 325.152
+    },
+    {
+      "bairro": "Lagoa Bela",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 315.7495
+    },
+    {
+      "bairro": "São Virgílio",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 304.64099999999996
+    },
+    {
+      "bairro": "Duque de Caxias",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 285.64275
+    },
+    {
+      "bairro": "Pedancino",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 279.624
+    },
+    {
+      "bairro": "Madureira",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 260.568
+    },
+    {
+      "bairro": "Panazzolo",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 256.353
+    },
+    {
+      "bairro": "Centenário",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 254.33399999999997
+    },
+    {
+      "bairro": "Ana Rech",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 251.832
+    },
+    {
+      "bairro": "Cristo Redentor",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 230.21742857142854
+    },
+    {
+      "bairro": "Alto de galopolis",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 207.4608
+    },
+    {
+      "bairro": "Monte Belo",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 203.8545
+    },
+    {
+      "bairro": "Belo Horizonte",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 181.998
+    },
+    {
+      "bairro": "Primeiro de Maio",
+      "qtdeClientes": 3,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 180.80399999999997
+    },
+    {
+      "bairro": "Nossa Senhora da Conceição",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 180.35372727272727
+    },
+    {
+      "bairro": "Maria Goretti",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 170.808
+    },
+    {
+      "bairro": "Piedade",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 159.83999999999997
+    },
+    {
+      "bairro": "Vila Unidos",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 149.412
+    },
+    {
+      "bairro": "Centro Administrativo",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 138.024
+    },
+    {
+      "bairro": "Loteamento Brasil",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 137.88
+    },
+    {
+      "bairro": "Charqueadas",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 130.8945
+    },
+    {
+      "bairro": "São Marcos",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 119.916
+    },
+    {
+      "bairro": "Sagrada família",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 118.404
+    },
+    {
+      "bairro": "Sede Distrital de Lajeado Grande",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 104.39999999999999
+    },
+    {
+      "bairro": "Nova Vicenza",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 86.106
+    },
+    {
+      "bairro": "Tijuca",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 84
+    },
+    {
+      "bairro": "Cidade Nova",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 80.10085714285714
+    },
+    {
+      "bairro": "Nova Milano",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 61.785
+    },
+    {
+      "bairro": "Área Rural de Farroupilha",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    },
+    {
+      "bairro": "De Lazzer",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    },
+    {
+      "bairro": "Mauá",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    },
+    {
+      "bairro": "Primeiro (conferir cadastro)",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    },
+    {
+      "bairro": "Santo Antônio",
+      "qtdeClientes": 2,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    },
+    {
+      "bairro": "São Luiz",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    },
+    {
+      "bairro": "Segundo Distrito",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    },
+    {
+      "bairro": "Vila Jansen",
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0
+    }
+  ],
+  "bairros": [
+    {
+      "key": "ALTO DE GALOPOLIS",
+      "bairro": "Alto de galopolis",
+      "grafias": [
+        "Alto de galopolis"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 207.4608,
+      "clientes": [
+        {
+          "nome": "M Adriano",
+          "bairro": "Alto de galopolis",
+          "ativo": true,
+          "qtde": 20,
+          "soma": 6915.360000000001,
+          "media": 345.76800000000003,
+          "liquida": 207.4608
+        }
+      ]
+    },
+    {
+      "key": "ANA RECH",
+      "bairro": "Ana Rech",
+      "grafias": [
+        "Ana Rech"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 251.832,
+      "clientes": [
+        {
+          "nome": "Cezzari Pizzaria",
+          "bairro": "Ana Rech",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 419.72,
+          "media": 419.72,
+          "liquida": 251.832
+        }
+      ]
+    },
+    {
+      "key": "APANHADOR",
+      "bairro": "Apanhador",
+      "grafias": [
+        "APANHADOR",
+        "Núcleo Urbano do Apanhador"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1801.6999999999998,
+      "clientes": [
+        {
+          "nome": "G Gambino Apanhador",
+          "bairro": "Núcleo Urbano do Apanhador",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 4651.21,
+          "media": 1550.4033333333334,
+          "liquida": 930.242
+        },
+        {
+          "nome": "Fochesato",
+          "bairro": "APANHADOR",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 842.33,
+          "media": 842.33,
+          "liquida": 505.398
+        },
+        {
+          "nome": "Iracema",
+          "bairro": "APANHADOR",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 610.1,
+          "media": 610.1,
+          "liquida": 366.06
+        }
+      ]
+    },
+    {
+      "key": "APARECIDA",
+      "bairro": "Aparecida",
+      "grafias": [
+        "Aparecida"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 466.3271857142857,
+      "clientes": [
+        {
+          "nome": "Bem Servir",
+          "bairro": "Aparecida",
+          "ativo": true,
+          "qtde": 12,
+          "soma": 4617.65,
+          "media": 384.8041666666666,
+          "liquida": 230.88249999999996
+        },
+        {
+          "nome": "M Moraes",
+          "bairro": "Aparecida",
+          "ativo": true,
+          "qtde": 15,
+          "soma": 3654.46,
+          "media": 243.63066666666666,
+          "liquida": 146.17839999999998
+        },
+        {
+          "nome": "Temporario Rota 01",
+          "bairro": "Aparecida",
+          "ativo": true,
+          "qtde": 14,
+          "soma": 2082.8800000000006,
+          "media": 148.7771428571429,
+          "liquida": 89.26628571428574
+        }
+      ]
+    },
+    {
+      "key": "ARATINGA",
+      "bairro": "Aratinga",
+      "grafias": [
+        "ARATINGA",
+        "DISTRITO ARATINGA"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1217.019,
+      "clientes": [
+        {
+          "nome": "Paradouro Recanto Das Araucarias",
+          "bairro": "ARATINGA",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 823.23,
+          "media": 823.23,
+          "liquida": 493.938
+        },
+        {
+          "nome": "Cafe Aratinga",
+          "bairro": "ARATINGA",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1413.22,
+          "media": 706.61,
+          "liquida": 423.966
+        },
+        {
+          "nome": "Klipel",
+          "bairro": "DISTRITO ARATINGA",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 997.05,
+          "media": 498.525,
+          "liquida": 299.11499999999995
+        }
+      ]
+    },
+    {
+      "key": "AREA RURAL DE FARROUPILHA",
+      "bairro": "Área Rural de Farroupilha",
+      "grafias": [
+        "AREA RURAL DE FARROUPILHA"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "Nostro Sapore",
+          "bairro": "AREA RURAL DE FARROUPILHA",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "BARRA DO JACARE",
+      "bairro": "Barra do Jacaré",
+      "grafias": [
+        "BARRA DO JACARE"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 552.18,
+      "clientes": [
+        {
+          "nome": "G Gambino Jacare",
+          "bairro": "BARRA DO JACARE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 920.3,
+          "media": 920.3,
+          "liquida": 552.18
+        }
+      ]
+    },
+    {
+      "key": "BELA VISTA",
+      "bairro": "Bela Vista",
+      "grafias": [
+        "BELA VISTA"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 1155.906,
+      "clientes": [
+        {
+          "nome": "G Gambino Bela Vista Bom Principio",
+          "bairro": "BELA VISTA",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1926.51,
+          "media": 1926.51,
+          "liquida": 1155.906
+        }
+      ]
+    },
+    {
+      "key": "BELO HORIZONTE",
+      "bairro": "Belo Horizonte",
+      "grafias": [
+        "Belo Horizonte"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 181.998,
+      "clientes": [
+        {
+          "nome": "M M Kitanda",
+          "bairro": "Belo Horizonte",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1213.32,
+          "media": 303.33,
+          "liquida": 181.998
+        }
+      ]
+    },
+    {
+      "key": "BELVEDERE",
+      "bairro": "Belvedere",
+      "grafias": [
+        "BELVEDERE"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 325.152,
+      "clientes": [
+        {
+          "nome": "Mercado Lallu's",
+          "bairro": "BELVEDERE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 541.92,
+          "media": 541.92,
+          "liquida": 325.152
+        }
+      ]
+    },
+    {
+      "key": "BRANDALISE",
+      "bairro": "Brandalise",
+      "grafias": [
+        "Brandalise",
+        "BRANDALISE"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 513.6943333333334,
+      "clientes": [
+        {
+          "nome": "M.borges",
+          "bairro": "BRANDALISE",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1665.58,
+          "media": 416.395,
+          "liquida": 249.837
+        },
+        {
+          "nome": "Ponto Doce Padaria",
+          "bairro": "Brandalise",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 599.1,
+          "media": 299.55,
+          "liquida": 179.73
+        },
+        {
+          "nome": "Segala",
+          "bairro": "Brandalise",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 1261.9099999999999,
+          "media": 140.2122222222222,
+          "liquida": 84.12733333333333
+        }
+      ]
+    },
+    {
+      "key": "BRITADEIRA",
+      "bairro": "Britadeira",
+      "grafias": [
+        "BRITADEIRA"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 404.01,
+      "clientes": [
+        {
+          "nome": "Mercado Padilha",
+          "bairro": "BRITADEIRA",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 673.35,
+          "media": 673.35,
+          "liquida": 404.01
+        }
+      ]
+    },
+    {
+      "key": "CAMPO DO MEIO",
+      "bairro": "Campo do Meio",
+      "grafias": [
+        "CAMPO DO MEIO"
+      ],
+      "qtdeClientes": 4,
+      "qtdeComVendas": 4,
+      "somaMediasLiquidas": 985.447,
+      "clientes": [
+        {
+          "nome": "Beltrame",
+          "bairro": "CAMPO DO MEIO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1700.75,
+          "media": 566.9166666666666,
+          "liquida": 340.15
+        },
+        {
+          "nome": "Mercado Prates",
+          "bairro": "CAMPO DO MEIO",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 3052.0800000000004,
+          "media": 508.68000000000006,
+          "liquida": 305.208
+        },
+        {
+          "nome": "Mini Mercado Sao Francisco",
+          "bairro": "CAMPO DO MEIO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 974.03,
+          "media": 487.015,
+          "liquida": 292.209
+        },
+        {
+          "nome": "Mercado Tati",
+          "bairro": "CAMPO DO MEIO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 79.8,
+          "media": 79.8,
+          "liquida": 47.879999999999995
+        }
+      ]
+    },
+    {
+      "key": "CAMPOS DA SERRA",
+      "bairro": "Campos da serra",
+      "grafias": [
+        "Campos da serra"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 370.728,
+      "clientes": [
+        {
+          "nome": "M.chaves",
+          "bairro": "Campos da serra",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 617.88,
+          "media": 617.88,
+          "liquida": 370.728
+        }
+      ]
+    },
+    {
+      "key": "CENTENARIO",
+      "bairro": "Centenário",
+      "grafias": [
+        "Centenário"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 254.33399999999997,
+      "clientes": [
+        {
+          "nome": "Mercado Do Alex",
+          "bairro": "Centenário",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 265.5,
+          "media": 265.5,
+          "liquida": 159.29999999999998
+        },
+        {
+          "nome": "M Suzi",
+          "bairro": "Centenário",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 316.78,
+          "media": 158.39,
+          "liquida": 95.03399999999999
+        },
+        {
+          "nome": "M Centenario",
+          "bairro": "Centenário",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "CENTRO",
+      "bairro": "Centro",
+      "grafias": [
+        "Centro",
+        "CENTRO",
+        "CENTRO'"
+      ],
+      "qtdeClientes": 55,
+      "qtdeComVendas": 51,
+      "somaMediasLiquidas": 14796.295314518813,
+      "clientes": [
+        {
+          "nome": "G Gambino Fokus",
+          "bairro": "CENTRO'",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 2376.61,
+          "media": 2376.61,
+          "liquida": 1425.9660000000001
+        },
+        {
+          "nome": "Trishop Gambino Farroupilha",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 3796.3,
+          "media": 1898.15,
+          "liquida": 1138.89
+        },
+        {
+          "nome": "Lancheria E Mini-mercado Regina",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1445.54,
+          "media": 1445.54,
+          "liquida": 867.324
+        },
+        {
+          "nome": "G Gambino Pinheiro - Centro - Cxs",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 3981.8900000000003,
+          "media": 1327.2966666666669,
+          "liquida": 796.378
+        },
+        {
+          "nome": "Altos Da Serra Bebidas",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1295.82,
+          "media": 1295.82,
+          "liquida": 777.492
+        },
+        {
+          "nome": "G Gambino Barcelos - Farroupilha",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 2294.22,
+          "media": 1147.11,
+          "liquida": 688.266
+        },
+        {
+          "nome": "Posto Quality",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 3149.2,
+          "media": 1049.7333333333333,
+          "liquida": 629.84
+        },
+        {
+          "nome": "Padaria E Confeitaria Dois Irmaos",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 869.17,
+          "media": 869.17,
+          "liquida": 521.502
+        },
+        {
+          "nome": "Requinte",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 3003.8499999999995,
+          "media": 750.9624999999999,
+          "liquida": 450.57749999999993
+        },
+        {
+          "nome": "Posto Serrano",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1494.27,
+          "media": 747.135,
+          "liquida": 448.281
+        },
+        {
+          "nome": "Bazar Distake",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 673.19,
+          "media": 673.19,
+          "liquida": 403.91400000000004
+        },
+        {
+          "nome": "Lancheira 24h Rod",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 668.2,
+          "media": 668.2,
+          "liquida": 400.92
+        },
+        {
+          "nome": "Fruteira E Mercearia Cambalacho",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1282.93,
+          "media": 641.465,
+          "liquida": 384.879
+        },
+        {
+          "nome": "Castanha",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 633.66,
+          "media": 633.66,
+          "liquida": 380.19599999999997
+        },
+        {
+          "nome": "Por Mais Barato",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 4293.82,
+          "media": 536.7275,
+          "liquida": 322.0365
+        },
+        {
+          "nome": "G Gambino Garibaldi",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 515.69,
+          "media": 515.69,
+          "liquida": 309.41400000000004
+        },
+        {
+          "nome": "Posto Serra Geral",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1440.64,
+          "media": 480.21333333333337,
+          "liquida": 288.128
+        },
+        {
+          "nome": "Bar Stop",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 886.0999999999999,
+          "media": 443.04999999999995,
+          "liquida": 265.83
+        },
+        {
+          "nome": "Panrizon",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 3732.0100000000007,
+          "media": 414.66777777777787,
+          "liquida": 248.8006666666667
+        },
+        {
+          "nome": "Bigarela",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 26,
+          "soma": 10036.590000000002,
+          "media": 386.0226923076924,
+          "liquida": 231.61361538461543
+        },
+        {
+          "nome": "LA BELLE",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 374.46,
+          "media": 374.46,
+          "liquida": 224.676
+        },
+        {
+          "nome": "Global Bazar",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 10,
+          "soma": 3322.9399999999996,
+          "media": 332.294,
+          "liquida": 199.3764
+        },
+        {
+          "nome": "Trem Azul Bomboniere",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1274.37,
+          "media": 318.5925,
+          "liquida": 191.1555
+        },
+        {
+          "nome": "Bar Lendario",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1251.5900000000001,
+          "media": 312.89750000000004,
+          "liquida": 187.73850000000002
+        },
+        {
+          "nome": "M Basanesi",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 2482.29,
+          "media": 310.28625,
+          "liquida": 186.17175
+        },
+        {
+          "nome": "Mix Mercado",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 860.88,
+          "media": 286.96,
+          "liquida": 172.176
+        },
+        {
+          "nome": "Bretano",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 573,
+          "media": 286.5,
+          "liquida": 171.9
+        },
+        {
+          "nome": "Vigolo Rodoviaria",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 21,
+          "soma": 5934.580000000001,
+          "media": 282.59904761904767,
+          "liquida": 169.55942857142858
+        },
+        {
+          "nome": "POSTO CAMMINO",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 267.76,
+          "media": 267.76,
+          "liquida": 160.65599999999998
+        },
+        {
+          "nome": "Padaria Fadanelli",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 14,
+          "soma": 3657.67,
+          "media": 261.26214285714286,
+          "liquida": 156.7572857142857
+        },
+        {
+          "nome": "La Colina",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 12,
+          "soma": 3058.8900000000003,
+          "media": 254.90750000000003,
+          "liquida": 152.9445
+        },
+        {
+          "nome": "Zanuzi",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 2254.8,
+          "media": 250.53333333333336,
+          "liquida": 150.32000000000002
+        },
+        {
+          "nome": "Centro De Distribuicao Gambino",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 230.04,
+          "media": 230.04,
+          "liquida": 138.024
+        },
+        {
+          "nome": "Restaurante Mami",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 1650.43,
+          "media": 206.30375,
+          "liquida": 123.78225
+        },
+        {
+          "nome": "Aroma Cafe",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 1023.55,
+          "media": 204.70999999999998,
+          "liquida": 122.82599999999998
+        },
+        {
+          "nome": "Xfire",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 614.03,
+          "media": 204.67666666666665,
+          "liquida": 122.80599999999998
+        },
+        {
+          "nome": "Espaco Kids Barber",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 202.2,
+          "media": 202.2,
+          "liquida": 121.32
+        },
+        {
+          "nome": "Buscafeteria",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 532.27,
+          "media": 177.42333333333332,
+          "liquida": 106.454
+        },
+        {
+          "nome": "Radical Games",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 173.99,
+          "media": 173.99,
+          "liquida": 104.394
+        },
+        {
+          "nome": "Cafe Boa Viagem",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 511.58,
+          "media": 170.52666666666667,
+          "liquida": 102.316
+        },
+        {
+          "nome": "Emporio Das Carnes",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 167.8,
+          "media": 167.8,
+          "liquida": 100.68
+        },
+        {
+          "nome": "Bom Gosto",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 11,
+          "soma": 1761.4999999999998,
+          "media": 160.13636363636363,
+          "liquida": 96.08181818181818
+        },
+        {
+          "nome": "Fruteira Do Tio Brisa",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 159.6,
+          "media": 159.6,
+          "liquida": 95.75999999999999
+        },
+        {
+          "nome": "Maria",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 289.08000000000004,
+          "media": 144.54000000000002,
+          "liquida": 86.724
+        },
+        {
+          "nome": "Cafe Da Lu",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 132.96,
+          "media": 132.96,
+          "liquida": 79.776
+        },
+        {
+          "nome": "Bar Motosserra",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 640.47,
+          "media": 128.094,
+          "liquida": 76.8564
+        },
+        {
+          "nome": "Radinis",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 594.96,
+          "media": 118.992,
+          "liquida": 71.3952
+        },
+        {
+          "nome": "Lanches Vitoria",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 64.84,
+          "media": 64.84,
+          "liquida": 38.904
+        },
+        {
+          "nome": "Arte Pao",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 64.8,
+          "media": 64.8,
+          "liquida": 38.879999999999995
+        },
+        {
+          "nome": "Copacabana",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 370.74,
+          "media": 61.79,
+          "liquida": 37.074
+        },
+        {
+          "nome": "Lanches Opera",
+          "bairro": "Centro",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 142.81,
+          "media": 47.60333333333333,
+          "liquida": 28.561999999999998
+        },
+        {
+          "nome": "Adilson",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Cafe & Cia",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "G Gambino Di-marco Sao Marcos",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Mercado Tisatto",
+          "bairro": "CENTRO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "CENTRO ADMINISTRATIVO",
+      "bairro": "Centro Administrativo",
+      "grafias": [
+        "CENTRO ADMINISTRATIVO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 138.024,
+      "clientes": [
+        {
+          "nome": "G Gambino Cotovelo",
+          "bairro": "CENTRO ADMINISTRATIVO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 230.04,
+          "media": 230.04,
+          "liquida": 138.024
+        }
+      ]
+    },
+    {
+      "key": "CHARQUEADAS",
+      "bairro": "Charqueadas",
+      "grafias": [
+        "Charqueadas"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 130.8945,
+      "clientes": [
+        {
+          "nome": "Ferrao",
+          "bairro": "Charqueadas",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 872.63,
+          "media": 218.1575,
+          "liquida": 130.8945
+        }
+      ]
+    },
+    {
+      "key": "CIDADE NOVA",
+      "bairro": "Cidade Nova",
+      "grafias": [
+        "Cidade Nova"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 80.10085714285714,
+      "clientes": [
+        {
+          "nome": "Aline Cafe",
+          "bairro": "Cidade Nova",
+          "ativo": true,
+          "qtde": 14,
+          "soma": 1869.02,
+          "media": 133.50142857142856,
+          "liquida": 80.10085714285714
+        }
+      ]
+    },
+    {
+      "key": "CINQUENTENARIO",
+      "bairro": "Cinquentenário",
+      "grafias": [
+        "CINQUENTENARIO",
+        "Cinquentenário",
+        "Cinqüentenário"
+      ],
+      "qtdeClientes": 12,
+      "qtdeComVendas": 10,
+      "somaMediasLiquidas": 6768.319049071618,
+      "clientes": [
+        {
+          "nome": "Distribuidora Campos",
+          "bairro": "Cinquentenário",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 15073.8,
+          "media": 7536.9,
+          "liquida": 4522.139999999999
+        },
+        {
+          "nome": "Porto Bistro",
+          "bairro": "CINQUENTENARIO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 932.21,
+          "media": 932.21,
+          "liquida": 559.326
+        },
+        {
+          "nome": "Mio Mercato",
+          "bairro": "CINQUENTENARIO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 569.78,
+          "media": 569.78,
+          "liquida": 341.868
+        },
+        {
+          "nome": "Quitanda",
+          "bairro": "Cinquentenário",
+          "ativo": true,
+          "qtde": 29,
+          "soma": 13031.5,
+          "media": 449.36206896551727,
+          "liquida": 269.61724137931037
+        },
+        {
+          "nome": "Doce Mania",
+          "bairro": "Cinquentenário",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 2562.3199999999997,
+          "media": 427.0533333333333,
+          "liquida": 256.23199999999997
+        },
+        {
+          "nome": "Mercado Suelen",
+          "bairro": "Cinquentenário",
+          "ativo": true,
+          "qtde": 13,
+          "soma": 5363.98,
+          "media": 412.6138461538461,
+          "liquida": 247.56830769230766
+        },
+        {
+          "nome": "Comprass",
+          "bairro": "Cinquentenário",
+          "ativo": true,
+          "qtde": 16,
+          "soma": 5568.54,
+          "media": 348.03375,
+          "liquida": 208.82025
+        },
+        {
+          "nome": "Mercado Zotti",
+          "bairro": "Cinquentenário",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 2484.47,
+          "media": 310.55875,
+          "liquida": 186.33524999999997
+        },
+        {
+          "nome": "Predador",
+          "bairro": "Cinquentenário",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 580.84,
+          "media": 290.42,
+          "liquida": 174.252
+        },
+        {
+          "nome": "Teste Nfc",
+          "bairro": "Cinqüentenário",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 7.2,
+          "media": 3.6,
+          "liquida": 2.16
+        },
+        {
+          "nome": "Mercado 273",
+          "bairro": "CINQUENTENARIO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Mercado Alexandre",
+          "bairro": "CINQUENTENARIO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "CIPO",
+      "bairro": "Cipó",
+      "grafias": [
+        "CIPO"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1029.196,
+      "clientes": [
+        {
+          "nome": "Delicias Padaria E Confeitaria",
+          "bairro": "CIPO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1642.92,
+          "media": 821.46,
+          "liquida": 492.876
+        },
+        {
+          "nome": "Mercado Dalage",
+          "bairro": "CIPO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 2321.2400000000002,
+          "media": 773.7466666666668,
+          "liquida": 464.24800000000005
+        },
+        {
+          "nome": "Coruja",
+          "bairro": "CIPO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 240.24,
+          "media": 120.12,
+          "liquida": 72.072
+        }
+      ]
+    },
+    {
+      "key": "CRISTO REDENTOR",
+      "bairro": "Cristo Redentor",
+      "grafias": [
+        "Cristo Redentor"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 230.21742857142854,
+      "clientes": [
+        {
+          "nome": "Bom Preco",
+          "bairro": "Cristo Redentor",
+          "ativo": true,
+          "qtde": 14,
+          "soma": 5371.74,
+          "media": 383.69571428571425,
+          "liquida": 230.21742857142854
+        },
+        {
+          "nome": "Fruteira Indio",
+          "bairro": "Cristo Redentor",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "CRUZEIRO",
+      "bairro": "Cruzeiro",
+      "grafias": [
+        "BAIRRO CRUZEIRO",
+        "Cruzeiro"
+      ],
+      "qtdeClientes": 7,
+      "qtdeComVendas": 7,
+      "somaMediasLiquidas": 914.1009153846152,
+      "clientes": [
+        {
+          "nome": "Fruteira Da Colonia",
+          "bairro": "Cruzeiro",
+          "ativo": true,
+          "qtde": 26,
+          "soma": 11639.75,
+          "media": 447.6826923076923,
+          "liquida": 268.6096153846154
+        },
+        {
+          "nome": "M Alto Galolpolis",
+          "bairro": "Cruzeiro",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 1201.04,
+          "media": 240.208,
+          "liquida": 144.1248
+        },
+        {
+          "nome": "Lancheira Ecker",
+          "bairro": "BAIRRO CRUZEIRO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 231,
+          "media": 231,
+          "liquida": 138.6
+        },
+        {
+          "nome": "Bar Da Fatima",
+          "bairro": "Cruzeiro",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 586.0899999999999,
+          "media": 195.36333333333332,
+          "liquida": 117.21799999999999
+        },
+        {
+          "nome": "Sabor E Tradicao",
+          "bairro": "Cruzeiro",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 741.43,
+          "media": 185.3575,
+          "liquida": 111.21449999999999
+        },
+        {
+          "nome": "Sacolao Polaco",
+          "bairro": "Cruzeiro",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 161.99,
+          "media": 161.99,
+          "liquida": 97.194
+        },
+        {
+          "nome": "Iba Bar",
+          "bairro": "Cruzeiro",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 371.4,
+          "media": 61.9,
+          "liquida": 37.14
+        }
+      ]
+    },
+    {
+      "key": "DE LAZZER",
+      "bairro": "De Lazzer",
+      "grafias": [
+        "DE LAZZER"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "G Gambino De Lazzer",
+          "bairro": "DE LAZZER",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "DESVIO RIZZO",
+      "bairro": "Desvio Rizzo",
+      "grafias": [
+        "Desvio Rizzo",
+        "DESVIO RIZZO"
+      ],
+      "qtdeClientes": 14,
+      "qtdeComVendas": 14,
+      "somaMediasLiquidas": 2486.7432265892007,
+      "clientes": [
+        {
+          "nome": "G Gambino Petrolino",
+          "bairro": "DESVIO RIZZO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1216.6,
+          "media": 608.3,
+          "liquida": 364.97999999999996
+        },
+        {
+          "nome": "M Costa",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1714.15,
+          "media": 571.3833333333333,
+          "liquida": 342.83
+        },
+        {
+          "nome": "Sac Santa Tereza",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 3246.38,
+          "media": 541.0633333333334,
+          "liquida": 324.63800000000003
+        },
+        {
+          "nome": "Sac.santa Tereza",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 2477.08,
+          "media": 412.84666666666664,
+          "liquida": 247.70799999999997
+        },
+        {
+          "nome": "Sacolao Sao Cristovao",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 28,
+          "soma": 9299.76,
+          "media": 332.13428571428574,
+          "liquida": 199.28057142857145
+        },
+        {
+          "nome": "Padaria Paula",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 19,
+          "soma": 5405.72,
+          "media": 284.51157894736843,
+          "liquida": 170.70694736842105
+        },
+        {
+          "nome": "Mini M Quadros",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 1358.96,
+          "media": 271.79200000000003,
+          "liquida": 163.07520000000002
+        },
+        {
+          "nome": "Kellerman",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 11,
+          "soma": 2857.1700000000005,
+          "media": 259.74272727272734,
+          "liquida": 155.8456363636364
+        },
+        {
+          "nome": "Bar Da Camila",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 14,
+          "soma": 3187.07,
+          "media": 227.64785714285716,
+          "liquida": 136.5887142857143
+        },
+        {
+          "nome": "Lanches Meri",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 1660.7800000000002,
+          "media": 207.59750000000003,
+          "liquida": 124.55850000000001
+        },
+        {
+          "nome": "M Santa Corona",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 7,
+          "soma": 1212.76,
+          "media": 173.25142857142856,
+          "liquida": 103.95085714285713
+        },
+        {
+          "nome": "Daia Presentes",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 10,
+          "soma": 1526.0800000000002,
+          "media": 152.608,
+          "liquida": 91.5648
+        },
+        {
+          "nome": "Bar Do Will",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 372.36,
+          "media": 62.06,
+          "liquida": 37.236
+        },
+        {
+          "nome": "Boteco Da 20",
+          "bairro": "Desvio Rizzo",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 118.9,
+          "media": 39.63333333333333,
+          "liquida": 23.779999999999998
+        }
+      ]
+    },
+    {
+      "key": "DISTRITO SEDE",
+      "bairro": "Distrito Sede",
+      "grafias": [
+        "Distrito Sede"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 541.882,
+      "clientes": [
+        {
+          "nome": "Casa De Carnes Gauchao",
+          "bairro": "Distrito Sede",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 2709.41,
+          "media": 903.1366666666667,
+          "liquida": 541.882
+        }
+      ]
+    },
+    {
+      "key": "DUQUE DE CAXIAS",
+      "bairro": "Duque de Caxias",
+      "grafias": [
+        "Duque de Caxias"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 285.64275,
+      "clientes": [
+        {
+          "nome": "Anesi",
+          "bairro": "Duque de Caxias",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 3808.57,
+          "media": 476.07125,
+          "liquida": 285.64275
+        }
+      ]
+    },
+    {
+      "key": "ESPERANCA",
+      "bairro": "Esperança",
+      "grafias": [
+        "Esperança"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 672.9780000000001,
+      "clientes": [
+        {
+          "nome": "Mercado Tisatto",
+          "bairro": "Esperança",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 944.1800000000001,
+          "media": 472.09000000000003,
+          "liquida": 283.254
+        },
+        {
+          "nome": "Boa Esperanca",
+          "bairro": "Esperança",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1199.52,
+          "media": 399.84,
+          "liquida": 239.90399999999997
+        },
+        {
+          "nome": "Coelho",
+          "bairro": "Esperança",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 249.7,
+          "media": 249.7,
+          "liquida": 149.82
+        }
+      ]
+    },
+    {
+      "key": "ESPLANADA",
+      "bairro": "Esplanada",
+      "grafias": [
+        "Esplanada",
+        "ESPLANADA"
+      ],
+      "qtdeClientes": 13,
+      "qtdeComVendas": 12,
+      "somaMediasLiquidas": 1979.1782623709623,
+      "clientes": [
+        {
+          "nome": "Adega Conveniencia",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 7,
+          "soma": 5046.58,
+          "media": 720.9399999999999,
+          "liquida": 432.56399999999996
+        },
+        {
+          "nome": "Faustao",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 14,
+          "soma": 6296.96,
+          "media": 449.78285714285715,
+          "liquida": 269.8697142857143
+        },
+        {
+          "nome": "Alemao Charnobay",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 2965.82,
+          "media": 329.53555555555556,
+          "liquida": 197.72133333333332
+        },
+        {
+          "nome": "M Life",
+          "bairro": "ESPLANADA",
+          "ativo": true,
+          "qtde": 15,
+          "soma": 4813.570000000001,
+          "media": 320.9046666666667,
+          "liquida": 192.5428
+        },
+        {
+          "nome": "M Adao",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 13,
+          "soma": 3917.880000000001,
+          "media": 301.3753846153847,
+          "liquida": 180.8252307692308
+        },
+        {
+          "nome": "Mercado Lucena",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 11,
+          "soma": 2947.92,
+          "media": 267.9927272727273,
+          "liquida": 160.79563636363636
+        },
+        {
+          "nome": "Gringos Burguer",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 227.88,
+          "media": 227.88,
+          "liquida": 136.72799999999998
+        },
+        {
+          "nome": "Missioneiro",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 1962.71,
+          "media": 218.07888888888888,
+          "liquida": 130.84733333333332
+        },
+        {
+          "nome": "Esquina Do Pao",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 827.01,
+          "media": 206.7525,
+          "liquida": 124.05149999999999
+        },
+        {
+          "nome": "Bar California",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 708.9899999999999,
+          "media": 118.16499999999998,
+          "liquida": 70.89899999999999
+        },
+        {
+          "nome": "Mini Aeroporto",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 7,
+          "soma": 523.76,
+          "media": 74.82285714285715,
+          "liquida": 44.89371428571429
+        },
+        {
+          "nome": "Bar Cristal",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 62.4,
+          "media": 62.4,
+          "liquida": 37.44
+        },
+        {
+          "nome": "Jave",
+          "bairro": "Esplanada",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "EXPOSICAO",
+      "bairro": "Exposição",
+      "grafias": [
+        "EXPOSICAO",
+        "Exposição"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1138.8011538461537,
+      "clientes": [
+        {
+          "nome": "G Gambino Dezoito",
+          "bairro": "EXPOSICAO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1732.27,
+          "media": 866.135,
+          "liquida": 519.6809999999999
+        },
+        {
+          "nome": "Agropecuaria Belo Horizonte",
+          "bairro": "Exposição",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 705.22,
+          "media": 705.22,
+          "liquida": 423.132
+        },
+        {
+          "nome": "Pezzi",
+          "bairro": "Exposição",
+          "ativo": true,
+          "qtde": 13,
+          "soma": 4246.41,
+          "media": 326.6469230769231,
+          "liquida": 195.98815384615384
+        }
+      ]
+    },
+    {
+      "key": "FLORES",
+      "bairro": "Flores",
+      "grafias": [
+        "Flores"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 513.1800000000001,
+      "clientes": [
+        {
+          "nome": "Aquarius",
+          "bairro": "Flores",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1669.5900000000001,
+          "media": 556.5300000000001,
+          "liquida": 333.91800000000006
+        },
+        {
+          "nome": "Pizzaria Fenix",
+          "bairro": "Flores",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 597.54,
+          "media": 298.77,
+          "liquida": 179.26199999999997
+        }
+      ]
+    },
+    {
+      "key": "FLORESTA",
+      "bairro": "Floresta",
+      "grafias": [
+        "Floresta"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 521.121,
+      "clientes": [
+        {
+          "nome": "Mercado Continente",
+          "bairro": "Floresta",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1737.0700000000002,
+          "media": 868.5350000000001,
+          "liquida": 521.121
+        }
+      ]
+    },
+    {
+      "key": "FORQUETA",
+      "bairro": "Forqueta",
+      "grafias": [
+        "Forqueta"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 770.0512857142858,
+      "clientes": [
+        {
+          "nome": "Mini Mercado Bertuol",
+          "bairro": "Forqueta",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 2250.9500000000003,
+          "media": 750.3166666666667,
+          "liquida": 450.19
+        },
+        {
+          "nome": "Tio Valmor",
+          "bairro": "Forqueta",
+          "ativo": true,
+          "qtde": 14,
+          "soma": 7463.43,
+          "media": 533.1021428571429,
+          "liquida": 319.8612857142857
+        }
+      ]
+    },
+    {
+      "key": "GRANJA UNIAO",
+      "bairro": "Granja União",
+      "grafias": [
+        "GRANJA UNIAO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 338.139,
+      "clientes": [
+        {
+          "nome": "M. Bela Flores",
+          "bairro": "GRANJA UNIAO",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 2254.26,
+          "media": 563.565,
+          "liquida": 338.139
+        }
+      ]
+    },
+    {
+      "key": "IMIGRANTE",
+      "bairro": "Imigrante",
+      "grafias": [
+        "IMIGRANTE"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 662.967,
+      "clientes": [
+        {
+          "nome": "G Gambino Sao Luiz - Farroupilha",
+          "bairro": "IMIGRANTE",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1734.23,
+          "media": 867.115,
+          "liquida": 520.269
+        },
+        {
+          "nome": "Temperos Da Aline",
+          "bairro": "IMIGRANTE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 237.83,
+          "media": 237.83,
+          "liquida": 142.698
+        }
+      ]
+    },
+    {
+      "key": "INDUSTRIAL",
+      "bairro": "Industrial",
+      "grafias": [
+        "Industrial",
+        "INDUSTRIAL"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 662.8679999999999,
+      "clientes": [
+        {
+          "nome": "Mercado Flores",
+          "bairro": "Industrial",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1355.4399999999998,
+          "media": 677.7199999999999,
+          "liquida": 406.63199999999995
+        },
+        {
+          "nome": "Mercado Flores 02",
+          "bairro": "INDUSTRIAL",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 427.06,
+          "media": 427.06,
+          "liquida": 256.236
+        },
+        {
+          "nome": "Sabor Da Moda",
+          "bairro": "INDUSTRIAL",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "JACAREZINHO",
+      "bairro": "Jacarezinho",
+      "grafias": [
+        "JACAREZINHO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 727.848,
+      "clientes": [
+        {
+          "nome": "G Gambino Jacarezinho",
+          "bairro": "JACAREZINHO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1213.08,
+          "media": 1213.08,
+          "liquida": 727.848
+        }
+      ]
+    },
+    {
+      "key": "JARDELINO RAMOS",
+      "bairro": "Jardelino Ramos",
+      "grafias": [
+        "Jardelino Ramos"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 771.9380000000001,
+      "clientes": [
+        {
+          "nome": "M.jardelino Ramos",
+          "bairro": "Jardelino Ramos",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 3482.13,
+          "media": 1160.71,
+          "liquida": 696.426
+        },
+        {
+          "nome": "Quitanda Jard Ramos",
+          "bairro": "Jardelino Ramos",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 377.56,
+          "media": 125.85333333333334,
+          "liquida": 75.512
+        }
+      ]
+    },
+    {
+      "key": "JARDIM AMERICA",
+      "bairro": "Jardim América",
+      "grafias": [
+        "Jardim América"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 377.937,
+      "clientes": [
+        {
+          "nome": "Posto Margarida",
+          "bairro": "Jardim América",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 351.92,
+          "media": 351.92,
+          "liquida": 211.15200000000002
+        },
+        {
+          "nome": "Noiva Do Sol",
+          "bairro": "Jardim América",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 555.95,
+          "media": 277.975,
+          "liquida": 166.785
+        }
+      ]
+    },
+    {
+      "key": "JARDIM IRACEMA",
+      "bairro": "Jardim Iracema",
+      "grafias": [
+        "Jardim Iracema",
+        "JARDIM IRACEMA"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 668.0238,
+      "clientes": [
+        {
+          "nome": "Fruteira Iracema",
+          "bairro": "Jardim Iracema",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 4130.89,
+          "media": 826.1780000000001,
+          "liquida": 495.70680000000004
+        },
+        {
+          "nome": "Padaria Jm",
+          "bairro": "JARDIM IRACEMA",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 574.3900000000001,
+          "media": 287.19500000000005,
+          "liquida": 172.31700000000004
+        }
+      ]
+    },
+    {
+      "key": "KAYSER",
+      "bairro": "Kayser",
+      "grafias": [
+        "Kayser",
+        "Kayzer"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 465.309,
+      "clientes": [
+        {
+          "nome": "Sacolao Kaizer",
+          "bairro": "Kayser",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 759.8100000000001,
+          "media": 379.90500000000003,
+          "liquida": 227.943
+        },
+        {
+          "nome": "Mercado King",
+          "bairro": "Kayzer",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 1297.2600000000002,
+          "media": 216.21000000000004,
+          "liquida": 129.72600000000003
+        },
+        {
+          "nome": "Emporio Doce Doro 2",
+          "bairro": "Kayser",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 717.6,
+          "media": 179.4,
+          "liquida": 107.64
+        }
+      ]
+    },
+    {
+      "key": "LAGEADO GRANDE",
+      "bairro": "Lageado Grande",
+      "grafias": [
+        "LAGEADO GRANDE"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 1175.241,
+      "clientes": [
+        {
+          "nome": "Bem Caseiro",
+          "bairro": "LAGEADO GRANDE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1027.56,
+          "media": 1027.56,
+          "liquida": 616.536
+        },
+        {
+          "nome": "Casa Do Queijo",
+          "bairro": "LAGEADO GRANDE",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1862.3500000000001,
+          "media": 931.1750000000001,
+          "liquida": 558.705
+        }
+      ]
+    },
+    {
+      "key": "LAGOA BELA",
+      "bairro": "Lagoa Bela",
+      "grafias": [
+        "Lagoa Bela"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 315.7495,
+      "clientes": [
+        {
+          "nome": "Rommit",
+          "bairro": "Lagoa Bela",
+          "ativo": true,
+          "qtde": 12,
+          "soma": 6314.990000000001,
+          "media": 526.2491666666667,
+          "liquida": 315.7495
+        }
+      ]
+    },
+    {
+      "key": "LAJEADO GRANDE",
+      "bairro": "Lajeado Grande",
+      "grafias": [
+        "LAJEADO GRANDE"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 2064.9455,
+      "clientes": [
+        {
+          "nome": "G Gambino Rota Do Sol Sfp",
+          "bairro": "LAJEADO GRANDE",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 8197.53,
+          "media": 2049.3825,
+          "liquida": 1229.6295
+        },
+        {
+          "nome": "Paradouro Do Campo",
+          "bairro": "LAJEADO GRANDE",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 4176.58,
+          "media": 1392.1933333333334,
+          "liquida": 835.316
+        }
+      ]
+    },
+    {
+      "key": "LOTEAMENTO BRASIL",
+      "bairro": "Loteamento Brasil",
+      "grafias": [
+        "LOTEAMENTO BRASIL"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 137.88,
+      "clientes": [
+        {
+          "nome": "Amizade",
+          "bairro": "LOTEAMENTO BRASIL",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 229.8,
+          "media": 229.8,
+          "liquida": 137.88
+        }
+      ]
+    },
+    {
+      "key": "MADUREIRA",
+      "bairro": "Madureira",
+      "grafias": [
+        "Madureira"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 260.568,
+      "clientes": [
+        {
+          "nome": "Bar Do Carlinhos",
+          "bairro": "Madureira",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 434.28,
+          "media": 434.28,
+          "liquida": 260.568
+        }
+      ]
+    },
+    {
+      "key": "MARECHAL FLORIANO",
+      "bairro": "Marechal Floriano",
+      "grafias": [
+        "MARECHAL FLORIANO"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1225.1180000000002,
+      "clientes": [
+        {
+          "nome": "G Gambino Cinquentenario",
+          "bairro": "MARECHAL FLORIANO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 3976.33,
+          "media": 1325.4433333333334,
+          "liquida": 795.266
+        },
+        {
+          "nome": "G Gambino Caxias",
+          "bairro": "MARECHAL FLORIANO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1060.42,
+          "media": 530.21,
+          "liquida": 318.12600000000003
+        },
+        {
+          "nome": "M Serrano",
+          "bairro": "MARECHAL FLORIANO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 558.6300000000001,
+          "media": 186.21000000000004,
+          "liquida": 111.72600000000001
+        }
+      ]
+    },
+    {
+      "key": "MARIA GORETTI",
+      "bairro": "Maria Goretti",
+      "grafias": [
+        "MARIA GORETTI"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 170.808,
+      "clientes": [
+        {
+          "nome": "G Gambino Munari Bento",
+          "bairro": "MARIA GORETTI",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 569.36,
+          "media": 284.68,
+          "liquida": 170.808
+        }
+      ]
+    },
+    {
+      "key": "MAUA",
+      "bairro": "Mauá",
+      "grafias": [
+        "Mauá"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "Teste Nf-e",
+          "bairro": "Mauá",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "MEDIANEIRA",
+      "bairro": "Medianeira",
+      "grafias": [
+        "Medianeira",
+        "MEDIANEIRA"
+      ],
+      "qtdeClientes": 4,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 535.1944000000001,
+      "clientes": [
+        {
+          "nome": "D&d Quadra De Esportes",
+          "bairro": "MEDIANEIRA",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1495.65,
+          "media": 498.55,
+          "liquida": 299.13
+        },
+        {
+          "nome": "M Medianeira",
+          "bairro": "MEDIANEIRA",
+          "ativo": true,
+          "qtde": 10,
+          "soma": 2843.7400000000002,
+          "media": 284.374,
+          "liquida": 170.6244
+        },
+        {
+          "nome": "Mercado Birck",
+          "bairro": "Medianeira",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 327.2,
+          "media": 109.06666666666666,
+          "liquida": 65.44
+        },
+        {
+          "nome": "Temporario Rota 4",
+          "bairro": "Medianeira",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "MONTE BELO",
+      "bairro": "Monte Belo",
+      "grafias": [
+        "Monte Belo"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 203.8545,
+      "clientes": [
+        {
+          "nome": "R Morandi",
+          "bairro": "Monte Belo",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 2718.06,
+          "media": 339.7575,
+          "liquida": 203.8545
+        }
+      ]
+    },
+    {
+      "key": "MONTE PASQUAL",
+      "bairro": "Monte Pasqual",
+      "grafias": [
+        "MONTE PASQUAL"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 467.814,
+      "clientes": [
+        {
+          "nome": "Supermercado Bono",
+          "bairro": "MONTE PASQUAL",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 779.69,
+          "media": 779.69,
+          "liquida": 467.814
+        }
+      ]
+    },
+    {
+      "key": "NOSSA SENHORA DA CONCEICAO",
+      "bairro": "Nossa Senhora da Conceição",
+      "grafias": [
+        "Nossa Senhora da Conceição"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 180.35372727272727,
+      "clientes": [
+        {
+          "nome": "Mini Rizzo",
+          "bairro": "Nossa Senhora da Conceição",
+          "ativo": true,
+          "qtde": 22,
+          "soma": 4896.969999999999,
+          "media": 222.58954545454543,
+          "liquida": 133.55372727272726
+        },
+        {
+          "nome": "Mercado Z.f",
+          "bairro": "Nossa Senhora da Conceição",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 78,
+          "media": 78,
+          "liquida": 46.8
+        }
+      ]
+    },
+    {
+      "key": "NOSSA SENHORA DAS GRACAS",
+      "bairro": "Nossa Senhora das Graças",
+      "grafias": [
+        "Nossa Senhora das Graças"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 347.0966538461538,
+      "clientes": [
+        {
+          "nome": "Mattos",
+          "bairro": "Nossa Senhora das Graças",
+          "ativo": true,
+          "qtde": 13,
+          "soma": 4490.03,
+          "media": 345.38692307692304,
+          "liquida": 207.2321538461538
+        },
+        {
+          "nome": "M Gloria",
+          "bairro": "Nossa Senhora das Graças",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 932.43,
+          "media": 233.1075,
+          "liquida": 139.8645
+        }
+      ]
+    },
+    {
+      "key": "NOSSA SENHORA DE FATIMA",
+      "bairro": "Nossa Senhora de Fátima",
+      "grafias": [
+        "NOSSA SENHORA DE FATIMA",
+        "Nossa Senhora de Fátima"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 806.358,
+      "clientes": [
+        {
+          "nome": "M.fabro",
+          "bairro": "Nossa Senhora de Fátima",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 854.34,
+          "media": 854.34,
+          "liquida": 512.604
+        },
+        {
+          "nome": "Vitorio 3",
+          "bairro": "NOSSA SENHORA DE FATIMA",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 979.18,
+          "media": 489.59,
+          "liquida": 293.75399999999996
+        }
+      ]
+    },
+    {
+      "key": "NOSSA SENHORA DE LOURDES",
+      "bairro": "Nossa Senhora de Lourdes",
+      "grafias": [
+        "NOSSA SENHORA DE LOURDES"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 377.748,
+      "clientes": [
+        {
+          "nome": "Sakai",
+          "bairro": "NOSSA SENHORA DE LOURDES",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 629.58,
+          "media": 629.58,
+          "liquida": 377.748
+        }
+      ]
+    },
+    {
+      "key": "NOVA MILANO",
+      "bairro": "Nova Milano",
+      "grafias": [
+        "NOVA MILANO"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 61.785,
+      "clientes": [
+        {
+          "nome": "Mercado Flach",
+          "bairro": "NOVA MILANO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 205.95,
+          "media": 102.975,
+          "liquida": 61.785
+        },
+        {
+          "nome": "Armazem Flaber",
+          "bairro": "NOVA MILANO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "NOVA PADUA",
+      "bairro": "Nova Pádua",
+      "grafias": [
+        "Nova Pádua"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 678.0445333333333,
+      "clientes": [
+        {
+          "nome": "Italiano",
+          "bairro": "Nova Pádua",
+          "ativo": true,
+          "qtde": 15,
+          "soma": 8224.380000000001,
+          "media": 548.292,
+          "liquida": 328.97520000000003
+        },
+        {
+          "nome": "Bar Do Mumu",
+          "bairro": "Nova Pádua",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 3087.56,
+          "media": 343.0622222222222,
+          "liquida": 205.8373333333333
+        },
+        {
+          "nome": "Acougue Bunai",
+          "bairro": "Nova Pádua",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 477.44000000000005,
+          "media": 238.72000000000003,
+          "liquida": 143.232
+        }
+      ]
+    },
+    {
+      "key": "NOVA VICENZA",
+      "bairro": "Nova Vicenza",
+      "grafias": [
+        "Nova Vicenza"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 86.106,
+      "clientes": [
+        {
+          "nome": "Mercado Turchetto",
+          "bairro": "Nova Vicenza",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 143.51,
+          "media": 143.51,
+          "liquida": 86.106
+        }
+      ]
+    },
+    {
+      "key": "O",
+      "bairro": "O (conferir cadastro)",
+      "grafias": [
+        "O"
+      ],
+      "qtdeClientes": 9,
+      "qtdeComVendas": 8,
+      "somaMediasLiquidas": 1574.9779999999998,
+      "clientes": [
+        {
+          "nome": "Bar Nordeste",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 4488.7,
+          "media": 748.1166666666667,
+          "liquida": 448.87
+        },
+        {
+          "nome": "Loterica Brandalise",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1406.75,
+          "media": 468.9166666666667,
+          "liquida": 281.35
+        },
+        {
+          "nome": "Padaria Qualita 2",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1589.43,
+          "media": 397.3575,
+          "liquida": 238.4145
+        },
+        {
+          "nome": "Padaria Qualita",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1438.6499999999999,
+          "media": 359.66249999999997,
+          "liquida": 215.79749999999999
+        },
+        {
+          "nome": "Deck 18",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 235.29,
+          "media": 235.29,
+          "liquida": 141.17399999999998
+        },
+        {
+          "nome": "Pizza Do Bairro",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 181.86,
+          "media": 181.86,
+          "liquida": 109.116
+        },
+        {
+          "nome": "Adelmo Bebidas",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 157.78,
+          "media": 157.78,
+          "liquida": 94.66799999999999
+        },
+        {
+          "nome": "Mercado Cordova",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 75.98,
+          "media": 75.98,
+          "liquida": 45.588
+        },
+        {
+          "nome": "Dalla Santa",
+          "bairro": "O",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "OSVALDO KROEFF",
+      "bairro": "Osvaldo Kroeff",
+      "grafias": [
+        "OSVALDO KROEFF",
+        "OSWALDO KROEFF",
+        "VILA OSWALDO KROEFF"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1272.9450000000002,
+      "clientes": [
+        {
+          "nome": "Brentano",
+          "bairro": "OSVALDO KROEFF",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1181.69,
+          "media": 1181.69,
+          "liquida": 709.014
+        },
+        {
+          "nome": "Mercado Tisatto",
+          "bairro": "OSWALDO KROEFF",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1663.17,
+          "media": 831.585,
+          "liquida": 498.951
+        },
+        {
+          "nome": "Dany",
+          "bairro": "VILA OSWALDO KROEFF",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 108.3,
+          "media": 108.3,
+          "liquida": 64.97999999999999
+        }
+      ]
+    },
+    {
+      "key": "PANAZZOLO",
+      "bairro": "Panazzolo",
+      "grafias": [
+        "Panazzolo"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 256.353,
+      "clientes": [
+        {
+          "nome": "Bar Do Arlei",
+          "bairro": "Panazzolo",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 462.43,
+          "media": 231.215,
+          "liquida": 138.72899999999998
+        },
+        {
+          "nome": "Quadra Panazzolo",
+          "bairro": "Panazzolo",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 392.08000000000004,
+          "media": 196.04000000000002,
+          "liquida": 117.62400000000001
+        }
+      ]
+    },
+    {
+      "key": "PARQUE",
+      "bairro": "Parque",
+      "grafias": [
+        "PARQUE"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 1042.092,
+      "clientes": [
+        {
+          "nome": "Top 5",
+          "bairro": "PARQUE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1592.22,
+          "media": 1592.22,
+          "liquida": 955.332
+        },
+        {
+          "nome": "Wizard farroupilha",
+          "bairro": "PARQUE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 144.6,
+          "media": 144.6,
+          "liquida": 86.75999999999999
+        },
+        {
+          "nome": "Elvis Sushi",
+          "bairro": "PARQUE",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "PEDANCINO",
+      "bairro": "Pedancino",
+      "grafias": [
+        "pedancino",
+        "Pedancino"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 279.624,
+      "clientes": [
+        {
+          "nome": "Agropecuaria Cavalo Branco",
+          "bairro": "Pedancino",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 306.24,
+          "media": 306.24,
+          "liquida": 183.744
+        },
+        {
+          "nome": "Motel Charme",
+          "bairro": "pedancino",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 159.8,
+          "media": 159.8,
+          "liquida": 95.88000000000001
+        }
+      ]
+    },
+    {
+      "key": "PEDRAS BRANCAS",
+      "bairro": "Pedras Brancas",
+      "grafias": [
+        "PEDRAS BRANCAS"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 642.4499999999999,
+      "clientes": [
+        {
+          "nome": "G Gambino Pedras Brancas",
+          "bairro": "PEDRAS BRANCAS",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1070.75,
+          "media": 1070.75,
+          "liquida": 642.4499999999999
+        }
+      ]
+    },
+    {
+      "key": "PETROPOLIS",
+      "bairro": "Petrópolis",
+      "grafias": [
+        "PETROPOLIS",
+        "Petrópolis"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 473.024,
+      "clientes": [
+        {
+          "nome": "Sorvelandia Cruzeiro",
+          "bairro": "PETROPOLIS",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 419.72,
+          "media": 419.72,
+          "liquida": 251.832
+        },
+        {
+          "nome": "Dunnas Quadra",
+          "bairro": "Petrópolis",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 2211.92,
+          "media": 368.65333333333336,
+          "liquida": 221.192
+        }
+      ]
+    },
+    {
+      "key": "PIEDADE",
+      "bairro": "Piedade",
+      "grafias": [
+        "PIEDADE"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 159.83999999999997,
+      "clientes": [
+        {
+          "nome": "G Gambino Rs122 Bom Principio",
+          "bairro": "PIEDADE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 266.4,
+          "media": 266.4,
+          "liquida": 159.83999999999997
+        }
+      ]
+    },
+    {
+      "key": "PIO X",
+      "bairro": "Pio X",
+      "grafias": [
+        "Pio X"
+      ],
+      "qtdeClientes": 4,
+      "qtdeComVendas": 4,
+      "somaMediasLiquidas": 1606.3735000000001,
+      "clientes": [
+        {
+          "nome": "Camatti",
+          "bairro": "Pio X",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 8514.18,
+          "media": 1064.2725,
+          "liquida": 638.5635
+        },
+        {
+          "nome": "G Gambino Silvestrin",
+          "bairro": "Pio X",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 2454.7400000000002,
+          "media": 818.2466666666668,
+          "liquida": 490.94800000000004
+        },
+        {
+          "nome": "Sgorla",
+          "bairro": "Pio X",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 951.82,
+          "media": 475.91,
+          "liquida": 285.546
+        },
+        {
+          "nome": "Sorveche",
+          "bairro": "Pio X",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 956.5799999999999,
+          "media": 318.85999999999996,
+          "liquida": 191.31599999999997
+        }
+      ]
+    },
+    {
+      "key": "PLANALTO",
+      "bairro": "Planalto",
+      "grafias": [
+        "PLANALTO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 439.032,
+      "clientes": [
+        {
+          "nome": "G Gambino Br116",
+          "bairro": "PLANALTO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 731.72,
+          "media": 731.72,
+          "liquida": 439.032
+        }
+      ]
+    },
+    {
+      "key": "POLO",
+      "bairro": "Polo",
+      "grafias": [
+        "POLO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 508.638,
+      "clientes": [
+        {
+          "nome": "G Gambino Brasil Gasoline Sao Marcos",
+          "bairro": "POLO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 847.73,
+          "media": 847.73,
+          "liquida": 508.638
+        }
+      ]
+    },
+    {
+      "key": "PORTEIRINHA",
+      "bairro": "Porteirinha",
+      "grafias": [
+        "PORTEIRINHA"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 1363.0469999999998,
+      "clientes": [
+        {
+          "nome": "G Gambino Porteirinha Ipe",
+          "bairro": "PORTEIRINHA",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 4543.49,
+          "media": 2271.745,
+          "liquida": 1363.0469999999998
+        }
+      ]
+    },
+    {
+      "key": "PRESIDENTE VARGAS",
+      "bairro": "Presidente Vargas",
+      "grafias": [
+        "Presidente Vargas",
+        "PRESIDENTE VARGAS"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 578.616,
+      "clientes": [
+        {
+          "nome": "Bela Vista Alimentos",
+          "bairro": "PRESIDENTE VARGAS",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1043.3,
+          "media": 521.65,
+          "liquida": 312.98999999999995
+        },
+        {
+          "nome": "Mercado Oliveira",
+          "bairro": "Presidente Vargas",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 885.4200000000001,
+          "media": 442.71000000000004,
+          "liquida": 265.62600000000003
+        }
+      ]
+    },
+    {
+      "key": "PRIMEIRO",
+      "bairro": "Primeiro (conferir cadastro)",
+      "grafias": [
+        "PRIMEIRO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "Restaurante Bem Te Vi",
+          "bairro": "PRIMEIRO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "PRIMEIRO DE MAIO",
+      "bairro": "Primeiro de Maio",
+      "grafias": [
+        "Primeiro de Maio",
+        "PRIMEIRO DE MAIO"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 180.80399999999997,
+      "clientes": [
+        {
+          "nome": "Mercado Rostirola",
+          "bairro": "Primeiro de Maio",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 301.34,
+          "media": 301.34,
+          "liquida": 180.80399999999997
+        },
+        {
+          "nome": "Mercado Da Morena",
+          "bairro": "Primeiro de Maio",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Mercado Pomidori",
+          "bairro": "PRIMEIRO DE MAIO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "PRIMEIRO DISTRITO",
+      "bairro": "Primeiro Distrito",
+      "grafias": [
+        "1 DISTRITO",
+        "PRIMEIRO DISTRITO"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 458.418,
+      "clientes": [
+        {
+          "nome": "Bar Do Rico",
+          "bairro": "1 DISTRITO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 642.46,
+          "media": 321.23,
+          "liquida": 192.738
+        },
+        {
+          "nome": "Queijaria Somacal",
+          "bairro": "1 DISTRITO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 290.82,
+          "media": 290.82,
+          "liquida": 174.492
+        },
+        {
+          "nome": "Mercado Francisquet",
+          "bairro": "PRIMEIRO DISTRITO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 151.98,
+          "media": 151.98,
+          "liquida": 91.18799999999999
+        }
+      ]
+    },
+    {
+      "key": "RINCAO",
+      "bairro": "Rincão",
+      "grafias": [
+        "RINCAO"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1025.964,
+      "clientes": [
+        {
+          "nome": "Mini Mercado Chimarrao",
+          "bairro": "RINCAO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1443.49,
+          "media": 721.745,
+          "liquida": 433.04699999999997
+        },
+        {
+          "nome": "Mercado E Acougue Rincao",
+          "bairro": "RINCAO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1263.8400000000001,
+          "media": 631.9200000000001,
+          "liquida": 379.15200000000004
+        },
+        {
+          "nome": "Mercado Caravagio",
+          "bairro": "RINCAO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 712.55,
+          "media": 356.275,
+          "liquida": 213.765
+        }
+      ]
+    },
+    {
+      "key": "RIO BRANCO",
+      "bairro": "Rio Branco",
+      "grafias": [
+        "Rio Branco",
+        "RIO BRANCO"
+      ],
+      "qtdeClientes": 13,
+      "qtdeComVendas": 12,
+      "somaMediasLiquidas": 4048.871377272728,
+      "clientes": [
+        {
+          "nome": "G Gambino Sao Sebastiao Do Cai",
+          "bairro": "RIO BRANCO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1325.01,
+          "media": 1325.01,
+          "liquida": 795.006
+        },
+        {
+          "nome": "Brunello Hamburgueria",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 856.32,
+          "media": 856.32,
+          "liquida": 513.792
+        },
+        {
+          "nome": "Paulo Parenti",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 4004.4399999999996,
+          "media": 800.8879999999999,
+          "liquida": 480.53279999999995
+        },
+        {
+          "nome": "G Gambino Tronca",
+          "bairro": "RIO BRANCO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1431.26,
+          "media": 715.63,
+          "liquida": 429.378
+        },
+        {
+          "nome": "Dona De Casa",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 709.17,
+          "media": 709.17,
+          "liquida": 425.50199999999995
+        },
+        {
+          "nome": "G Gambino Della Curva",
+          "bairro": "RIO BRANCO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1312.31,
+          "media": 656.155,
+          "liquida": 393.693
+        },
+        {
+          "nome": "Recreio Juventude",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 10,
+          "soma": 5499.210000000001,
+          "media": 549.921,
+          "liquida": 329.9526
+        },
+        {
+          "nome": "Matte",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 11,
+          "soma": 3969.19,
+          "media": 360.8354545454545,
+          "liquida": 216.50127272727272
+        },
+        {
+          "nome": "Pizzaria Cattani",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 2517.47,
+          "media": 314.68375,
+          "liquida": 188.81024999999997
+        },
+        {
+          "nome": "M Pola",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 11,
+          "soma": 3180.2,
+          "media": 289.10909090909087,
+          "liquida": 173.46545454545452
+        },
+        {
+          "nome": "Bar Do Vizinho",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 336.99,
+          "media": 112.33,
+          "liquida": 67.398
+        },
+        {
+          "nome": "Bar Da Tere",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 174.2,
+          "media": 58.06666666666666,
+          "liquida": 34.839999999999996
+        },
+        {
+          "nome": "Oi",
+          "bairro": "Rio Branco",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "RONDINHA",
+      "bairro": "Rondinha",
+      "grafias": [
+        "RONDINHA"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 788.528,
+      "clientes": [
+        {
+          "nome": "Postos Charao",
+          "bairro": "RONDINHA",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 3942.64,
+          "media": 1314.2133333333334,
+          "liquida": 788.528
+        }
+      ]
+    },
+    {
+      "key": "ROTA DO SOL",
+      "bairro": "Rota do Sol",
+      "grafias": [
+        "ROTA DO SOL"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 700.941,
+      "clientes": [
+        {
+          "nome": "Mirador Restaurante E Lancheria",
+          "bairro": "ROTA DO SOL",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 2336.4700000000003,
+          "media": 1168.2350000000001,
+          "liquida": 700.941
+        }
+      ]
+    },
+    {
+      "key": "SAGRADA FAMILIA",
+      "bairro": "Sagrada família",
+      "grafias": [
+        "Sagrada família"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 118.404,
+      "clientes": [
+        {
+          "nome": "Vb Restaurante",
+          "bairro": "Sagrada família",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 592.02,
+          "media": 197.34,
+          "liquida": 118.404
+        }
+      ]
+    },
+    {
+      "key": "SALGADO FILHO",
+      "bairro": "Salgado Filho",
+      "grafias": [
+        "Salgado Filho",
+        "SALGADO FILHO"
+      ],
+      "qtdeClientes": 7,
+      "qtdeComVendas": 7,
+      "somaMediasLiquidas": 1929.4727388591796,
+      "clientes": [
+        {
+          "nome": "Point",
+          "bairro": "Salgado Filho",
+          "ativo": true,
+          "qtde": 36,
+          "soma": 37037.63999999999,
+          "media": 1028.823333333333,
+          "liquida": 617.2939999999998
+        },
+        {
+          "nome": "Demichelli",
+          "bairro": "Salgado Filho",
+          "ativo": true,
+          "qtde": 27,
+          "soma": 18066.09,
+          "media": 669.1144444444444,
+          "liquida": 401.46866666666665
+        },
+        {
+          "nome": "Facilita",
+          "bairro": "Salgado Filho",
+          "ativo": true,
+          "qtde": 17,
+          "soma": 10872.81,
+          "media": 639.5770588235293,
+          "liquida": 383.7462352941176
+        },
+        {
+          "nome": "Barbosa",
+          "bairro": "Salgado Filho",
+          "ativo": true,
+          "qtde": 11,
+          "soma": 3151.93,
+          "media": 286.5390909090909,
+          "liquida": 171.92345454545452
+        },
+        {
+          "nome": "Divino",
+          "bairro": "SALGADO FILHO",
+          "ativo": true,
+          "qtde": 17,
+          "soma": 4569.54,
+          "media": 268.7964705882353,
+          "liquida": 161.2778823529412
+        },
+        {
+          "nome": "M Santos Dumont",
+          "bairro": "Salgado Filho",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 755.4699999999999,
+          "media": 188.86749999999998,
+          "liquida": 113.32049999999998
+        },
+        {
+          "nome": "Bar Maciel",
+          "bairro": "Salgado Filho",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 536.28,
+          "media": 134.07,
+          "liquida": 80.442
+        }
+      ]
+    },
+    {
+      "key": "SAMUARA",
+      "bairro": "Samuara",
+      "grafias": [
+        "Samuara"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 601.6846666666667,
+      "clientes": [
+        {
+          "nome": "Inovare",
+          "bairro": "Samuara",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 9025.27,
+          "media": 1002.8077777777778,
+          "liquida": 601.6846666666667
+        }
+      ]
+    },
+    {
+      "key": "SANTA CATARINA",
+      "bairro": "Santa Catarina",
+      "grafias": [
+        "Santa Catarina",
+        "SANTA CATARINA"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 785.5908,
+      "clientes": [
+        {
+          "nome": "Sacolao Zimermann",
+          "bairro": "SANTA CATARINA",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 4457.24,
+          "media": 891.448,
+          "liquida": 534.8688
+        },
+        {
+          "nome": "M Alemao",
+          "bairro": "Santa Catarina",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 2089.35,
+          "media": 417.87,
+          "liquida": 250.72199999999998
+        }
+      ]
+    },
+    {
+      "key": "SANTA CORONA",
+      "bairro": "Santa Corona",
+      "grafias": [
+        "Santa Corona"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 968.5219999999999,
+      "clientes": [
+        {
+          "nome": "Pizza Marcon",
+          "bairro": "Santa Corona",
+          "ativo": true,
+          "qtde": 15,
+          "soma": 20936.05,
+          "media": 1395.7366666666667,
+          "liquida": 837.442
+        },
+        {
+          "nome": "Padaria Santa Corona",
+          "bairro": "Santa Corona",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 655.4,
+          "media": 218.46666666666667,
+          "liquida": 131.07999999999998
+        }
+      ]
+    },
+    {
+      "key": "SANTA ISABEL",
+      "bairro": "Santa Isabel",
+      "grafias": [
+        "SANTA ISABEL"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 782.518,
+      "clientes": [
+        {
+          "nome": "Mercado E Acougue Amorim",
+          "bairro": "SANTA ISABEL",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 3912.59,
+          "media": 1304.1966666666667,
+          "liquida": 782.518
+        },
+        {
+          "nome": "Ritter",
+          "bairro": "SANTA ISABEL",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "SANTA LUCIA",
+      "bairro": "Santa Lúcia",
+      "grafias": [
+        "SANTA LUCIA",
+        "Santa Lúcia"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1149.6035,
+      "clientes": [
+        {
+          "nome": "M Santa Lucia",
+          "bairro": "SANTA LUCIA",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 2282.89,
+          "media": 760.9633333333333,
+          "liquida": 456.5779999999999
+        },
+        {
+          "nome": "G Gambino Guadalupe",
+          "bairro": "Santa Lúcia",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 753.93,
+          "media": 753.93,
+          "liquida": 452.35799999999995
+        },
+        {
+          "nome": "Detella",
+          "bairro": "Santa Lúcia",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1604.4500000000003,
+          "media": 401.11250000000007,
+          "liquida": 240.66750000000002
+        }
+      ]
+    },
+    {
+      "key": "SANTO ANTONIO",
+      "bairro": "Santo Antônio",
+      "grafias": [
+        "BAIRRO SANTO ANTONIo",
+        "SANTO ANTONIO"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "Banca Primavera",
+          "bairro": "BAIRRO SANTO ANTONIo",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Mercado Picoli",
+          "bairro": "SANTO ANTONIO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "SAO CAETANO",
+      "bairro": "São Caetano",
+      "grafias": [
+        "São caetano",
+        "São Caetano"
+      ],
+      "qtdeClientes": 5,
+      "qtdeComVendas": 5,
+      "somaMediasLiquidas": 1193.1291571428574,
+      "clientes": [
+        {
+          "nome": "M Charrua",
+          "bairro": "São caetano",
+          "ativo": true,
+          "qtde": 30,
+          "soma": 32275.97000000001,
+          "media": 1075.865666666667,
+          "liquida": 645.5194000000002
+        },
+        {
+          "nome": "Emporio Doce Doro 1",
+          "bairro": "São Caetano",
+          "ativo": true,
+          "qtde": 7,
+          "soma": 2196.33,
+          "media": 313.76142857142855,
+          "liquida": 188.25685714285711
+        },
+        {
+          "nome": "Todo Dia Noemi",
+          "bairro": "São Caetano",
+          "ativo": true,
+          "qtde": 18,
+          "soma": 4553.97,
+          "media": 252.99833333333333,
+          "liquida": 151.799
+        },
+        {
+          "nome": "Todo Dia 2",
+          "bairro": "São Caetano",
+          "ativo": true,
+          "qtde": 15,
+          "soma": 3745.21,
+          "media": 249.68066666666667,
+          "liquida": 149.8084
+        },
+        {
+          "nome": "Mercearia Rezende",
+          "bairro": "São Caetano",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 384.96999999999997,
+          "media": 96.24249999999999,
+          "liquida": 57.74549999999999
+        }
+      ]
+    },
+    {
+      "key": "SAO FRANCISCO",
+      "bairro": "São Francisco",
+      "grafias": [
+        "SAO FRANCISCO"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 509.99399999999997,
+      "clientes": [
+        {
+          "nome": "G Gambino Sao Francisco Bento",
+          "bairro": "SAO FRANCISCO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 849.99,
+          "media": 849.99,
+          "liquida": 509.99399999999997
+        },
+        {
+          "nome": "Cavallini",
+          "bairro": "SAO FRANCISCO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "SAO JOSE",
+      "bairro": "São José",
+      "grafias": [
+        "SAO JOSE",
+        "São José"
+      ],
+      "qtdeClientes": 4,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1069.3599230769232,
+      "clientes": [
+        {
+          "nome": "Michebel",
+          "bairro": "SAO JOSE",
+          "ativo": true,
+          "qtde": 13,
+          "soma": 8659.970000000001,
+          "media": 666.1515384615385,
+          "liquida": 399.69092307692307
+        },
+        {
+          "nome": "Mercado Bage",
+          "bairro": "SAO JOSE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 600.37,
+          "media": 600.37,
+          "liquida": 360.222
+        },
+        {
+          "nome": "Ivonei Rommitti",
+          "bairro": "São José",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1031.49,
+          "media": 515.745,
+          "liquida": 309.447
+        },
+        {
+          "nome": "Cilene",
+          "bairro": "São José",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "SAO LEOPOLDO",
+      "bairro": "São Leopoldo",
+      "grafias": [
+        "SAO LEOPOLDO",
+        "São Leopoldo"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 726.1779999999999,
+      "clientes": [
+        {
+          "nome": "Padaria Santos",
+          "bairro": "SAO LEOPOLDO",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 2346.8599999999997,
+          "media": 782.2866666666665,
+          "liquida": 469.3719999999999
+        },
+        {
+          "nome": "Menu Lanches",
+          "bairro": "São Leopoldo",
+          "ativo": true,
+          "qtde": 12,
+          "soma": 5136.12,
+          "media": 428.01,
+          "liquida": 256.806
+        }
+      ]
+    },
+    {
+      "key": "SAO LUIZ",
+      "bairro": "São Luiz",
+      "grafias": [
+        "SAO LUIZ"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "Mercado Gulden Mais",
+          "bairro": "SAO LUIZ",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "SAO MARCOS",
+      "bairro": "São Marcos",
+      "grafias": [
+        "São Marcos"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 119.916,
+      "clientes": [
+        {
+          "nome": "Strapazzon",
+          "bairro": "São Marcos",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 199.86,
+          "media": 199.86,
+          "liquida": 119.916
+        }
+      ]
+    },
+    {
+      "key": "SAO PEDRO",
+      "bairro": "São Pedro",
+      "grafias": [
+        "São Pedro"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 573.77575,
+      "clientes": [
+        {
+          "nome": "Pablo Marin",
+          "bairro": "São Pedro",
+          "ativo": true,
+          "qtde": 16,
+          "soma": 9511.5,
+          "media": 594.46875,
+          "liquida": 356.68125
+        },
+        {
+          "nome": "M Dalaio",
+          "bairro": "São Pedro",
+          "ativo": true,
+          "qtde": 12,
+          "soma": 2611.01,
+          "media": 217.58416666666668,
+          "liquida": 130.5505
+        },
+        {
+          "nome": "Hamburgueria Perola",
+          "bairro": "São Pedro",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 288.48,
+          "media": 144.24,
+          "liquida": 86.544
+        }
+      ]
+    },
+    {
+      "key": "SAO PELEGRINO",
+      "bairro": "São Pelegrino",
+      "grafias": [
+        "SAO PELEGRINO",
+        "São pelegrino",
+        "São Pelegrino"
+      ],
+      "qtdeClientes": 11,
+      "qtdeComVendas": 11,
+      "somaMediasLiquidas": 3332.4575999999997,
+      "clientes": [
+        {
+          "nome": "Gambino Store Conveniencias",
+          "bairro": "SAO PELEGRINO",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 5155.64,
+          "media": 1288.91,
+          "liquida": 773.346
+        },
+        {
+          "nome": "G Gambino Sao Pelegrino Matriz",
+          "bairro": "SAO PELEGRINO",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 4338.61,
+          "media": 1084.6525,
+          "liquida": 650.7914999999999
+        },
+        {
+          "nome": "M Italia",
+          "bairro": "São pelegrino",
+          "ativo": true,
+          "qtde": 12,
+          "soma": 9281.27,
+          "media": 773.4391666666667,
+          "liquida": 464.0635
+        },
+        {
+          "nome": "M Dimar",
+          "bairro": "São Pelegrino",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1986.48,
+          "media": 496.62,
+          "liquida": 297.972
+        },
+        {
+          "nome": "Armazem Sao Pelegrino",
+          "bairro": "São Pelegrino",
+          "ativo": false,
+          "qtde": 2,
+          "soma": 930.9000000000001,
+          "media": 465.45000000000005,
+          "liquida": 279.27000000000004
+        },
+        {
+          "nome": "Arm Sao Pelegrino",
+          "bairro": "São Pelegrino",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 1338.23,
+          "media": 446.07666666666665,
+          "liquida": 267.64599999999996
+        },
+        {
+          "nome": "Load Or Cast",
+          "bairro": "São Pelegrino",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 2168.17,
+          "media": 361.3616666666667,
+          "liquida": 216.817
+        },
+        {
+          "nome": "Sac Sao Pelegrino",
+          "bairro": "São Pelegrino",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 279.79,
+          "media": 279.79,
+          "liquida": 167.874
+        },
+        {
+          "nome": "Boticao Ouro",
+          "bairro": "São Pelegrino",
+          "ativo": true,
+          "qtde": 9,
+          "soma": 1362.6900000000003,
+          "media": 151.41000000000003,
+          "liquida": 90.84600000000002
+        },
+        {
+          "nome": "Bar Leandro",
+          "bairro": "São Pelegrino",
+          "ativo": true,
+          "qtde": 10,
+          "soma": 1483.96,
+          "media": 148.39600000000002,
+          "liquida": 89.03760000000001
+        },
+        {
+          "nome": "Bar Enio",
+          "bairro": "São Pelegrino",
+          "ativo": true,
+          "qtde": 5,
+          "soma": 289.95,
+          "media": 57.989999999999995,
+          "liquida": 34.794
+        }
+      ]
+    },
+    {
+      "key": "SAO ROQUE",
+      "bairro": "São Roque",
+      "grafias": [
+        "SAO ROQUE"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 2,
+      "somaMediasLiquidas": 574.98,
+      "clientes": [
+        {
+          "nome": "G Gambino Foppa Bento",
+          "bairro": "SAO ROQUE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 747.11,
+          "media": 747.11,
+          "liquida": 448.266
+        },
+        {
+          "nome": "Mercado Rg",
+          "bairro": "SAO ROQUE",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 211.19,
+          "media": 211.19,
+          "liquida": 126.714
+        }
+      ]
+    },
+    {
+      "key": "SAO VALENTIN",
+      "bairro": "São Valentim",
+      "grafias": [
+        "SAO VALENTIN"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 1002.8039999999999,
+      "clientes": [
+        {
+          "nome": "G Gambino Serra Das Antas Bento",
+          "bairro": "SAO VALENTIN",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 3342.68,
+          "media": 1671.34,
+          "liquida": 1002.8039999999999
+        }
+      ]
+    },
+    {
+      "key": "SAO VICTOR COHAB",
+      "bairro": "São Victor Cohab",
+      "grafias": [
+        "São Victor Cohab"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 865.3364331797235,
+      "clientes": [
+        {
+          "nome": "M Toda Hora",
+          "bairro": "São Victor Cohab",
+          "ativo": true,
+          "qtde": 31,
+          "soma": 26984.120000000003,
+          "media": 870.4554838709678,
+          "liquida": 522.2732903225807
+        },
+        {
+          "nome": "Mercado Delfes",
+          "bairro": "São Victor Cohab",
+          "ativo": true,
+          "qtde": 21,
+          "soma": 6827.14,
+          "media": 325.1019047619048,
+          "liquida": 195.06114285714287
+        },
+        {
+          "nome": "Lanches Boselo",
+          "bairro": "São Victor Cohab",
+          "ativo": true,
+          "qtde": 10,
+          "soma": 2466.7,
+          "media": 246.67,
+          "liquida": 148.00199999999998
+        }
+      ]
+    },
+    {
+      "key": "SAO VIRGILIO",
+      "bairro": "São Virgílio",
+      "grafias": [
+        "São Virgílio"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 304.64099999999996,
+      "clientes": [
+        {
+          "nome": "Mercado Bela Vista",
+          "bairro": "São Virgílio",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 3046.41,
+          "media": 507.73499999999996,
+          "liquida": 304.64099999999996
+        }
+      ]
+    },
+    {
+      "key": "SEDE DISTRITAL DE CAZUZA FERREIRA",
+      "bairro": "Sede Distrital de Cazuza Ferreira",
+      "grafias": [
+        "Sede Distrital de Cazuza Ferreira"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1988.601,
+      "clientes": [
+        {
+          "nome": "Marisonia",
+          "bairro": "Sede Distrital de Cazuza Ferreira",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1671.16,
+          "media": 1671.16,
+          "liquida": 1002.696
+        },
+        {
+          "nome": "Auto Center Rossi",
+          "bairro": "Sede Distrital de Cazuza Ferreira",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 1076.95,
+          "media": 1076.95,
+          "liquida": 646.17
+        },
+        {
+          "nome": "Rodoviaria",
+          "bairro": "Sede Distrital de Cazuza Ferreira",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1132.45,
+          "media": 566.225,
+          "liquida": 339.735
+        }
+      ]
+    },
+    {
+      "key": "SEDE DISTRITAL DE LAJEADO GRANDE",
+      "bairro": "Sede Distrital de Lajeado Grande",
+      "grafias": [
+        "Sede Distrital de Lajeado Grande"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 104.39999999999999,
+      "clientes": [
+        {
+          "nome": "Sheila",
+          "bairro": "Sede Distrital de Lajeado Grande",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 174,
+          "media": 174,
+          "liquida": 104.39999999999999
+        }
+      ]
+    },
+    {
+      "key": "SEGUNDO DISTRITO",
+      "bairro": "Segundo Distrito",
+      "grafias": [
+        "SEGUNDO DISTRITO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "Vo Andrea",
+          "bairro": "SEGUNDO DISTRITO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "SERRANO",
+      "bairro": "Serrano",
+      "grafias": [
+        "Serrano",
+        "SERRANO"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 3,
+      "somaMediasLiquidas": 1085.2312857142856,
+      "clientes": [
+        {
+          "nome": "Super Faraon",
+          "bairro": "Serrano",
+          "ativo": true,
+          "qtde": 7,
+          "soma": 5811.379999999999,
+          "media": 830.1971428571427,
+          "liquida": 498.1182857142856
+        },
+        {
+          "nome": "Mercado Cami",
+          "bairro": "SERRANO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1234.4,
+          "media": 617.2,
+          "liquida": 370.32
+        },
+        {
+          "nome": "Serrano Bebidas",
+          "bairro": "Serrano",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 2167.9300000000003,
+          "media": 361.3216666666667,
+          "liquida": 216.79300000000003
+        }
+      ]
+    },
+    {
+      "key": "TAINHAS",
+      "bairro": "Tainhas",
+      "grafias": [
+        "TAINHAS",
+        "VILA TAINHAS",
+        "VL TAINHAS"
+      ],
+      "qtdeClientes": 5,
+      "qtdeComVendas": 5,
+      "somaMediasLiquidas": 3322.5019999999995,
+      "clientes": [
+        {
+          "nome": "Posto Modelo Ii",
+          "bairro": "TAINHAS",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 6488.96,
+          "media": 2162.9866666666667,
+          "liquida": 1297.792
+        },
+        {
+          "nome": "Minimercado Alves",
+          "bairro": "VILA TAINHAS",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 2139.1000000000004,
+          "media": 1069.5500000000002,
+          "liquida": 641.7300000000001
+        },
+        {
+          "nome": "Rota 453",
+          "bairro": "TAINHAS",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 2905.13,
+          "media": 968.3766666666667,
+          "liquida": 581.026
+        },
+        {
+          "nome": "Cafe Tainhas",
+          "bairro": "TAINHAS",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1505.05,
+          "media": 752.525,
+          "liquida": 451.515
+        },
+        {
+          "nome": "Mercado E Acougue Tainhas",
+          "bairro": "VL TAINHAS",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1168.13,
+          "media": 584.065,
+          "liquida": 350.439
+        }
+      ]
+    },
+    {
+      "key": "TIJUCA",
+      "bairro": "Tijuca",
+      "grafias": [
+        "Tijuca"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 84,
+      "clientes": [
+        {
+          "nome": "Mini Andrade",
+          "bairro": "Tijuca",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 140,
+          "media": 140,
+          "liquida": 84
+        }
+      ]
+    },
+    {
+      "key": "TUIUTI",
+      "bairro": "Tuiuti",
+      "grafias": [
+        "Tuiuti"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 797.802,
+      "clientes": [
+        {
+          "nome": "G Gambino Tuity Bento",
+          "bairro": "Tuiuti",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 2659.34,
+          "media": 1329.67,
+          "liquida": 797.802
+        }
+      ]
+    },
+    {
+      "key": "UNIDOS",
+      "bairro": "Unidos",
+      "grafias": [
+        "UNIDOS"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 748.5579999999999,
+      "clientes": [
+        {
+          "nome": "Supermercado Klipel",
+          "bairro": "UNIDOS",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 3742.79,
+          "media": 1247.5966666666666,
+          "liquida": 748.5579999999999
+        }
+      ]
+    },
+    {
+      "key": "VARZEA DO CEDRO",
+      "bairro": "Várzea do Cedro",
+      "grafias": [
+        "VARZEA DO CEDRO"
+      ],
+      "qtdeClientes": 2,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 481.875,
+      "clientes": [
+        {
+          "nome": "Churrascaria Do Xiru",
+          "bairro": "VARZEA DO CEDRO",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1606.25,
+          "media": 803.125,
+          "liquida": 481.875
+        },
+        {
+          "nome": "Santana",
+          "bairro": "VARZEA DO CEDRO",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "VICENTINA",
+      "bairro": "Vicentina",
+      "grafias": [
+        "VICENTINA"
+      ],
+      "qtdeClientes": 3,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 416.856,
+      "clientes": [
+        {
+          "nome": "Casavelha Produtos Coloniais",
+          "bairro": "VICENTINA",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 694.76,
+          "media": 694.76,
+          "liquida": 416.856
+        },
+        {
+          "nome": "Lancheria E Tenda Machado",
+          "bairro": "VICENTINA",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Tenda Dos Machado",
+          "bairro": "VICENTINA",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "VILA JANSEN",
+      "bairro": "Vila Jansen",
+      "grafias": [
+        "VILA JANSEN"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 0,
+      "somaMediasLiquidas": 0,
+      "clientes": [
+        {
+          "nome": "Mercado Girele",
+          "bairro": "VILA JANSEN",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    },
+    {
+      "key": "VILA LOBOS",
+      "bairro": "Vila Lobos",
+      "grafias": [
+        "Vila Lobos"
+      ],
+      "qtdeClientes": 7,
+      "qtdeComVendas": 7,
+      "somaMediasLiquidas": 762.1965357142858,
+      "clientes": [
+        {
+          "nome": "Caldeira Lanches",
+          "bairro": "Vila Lobos",
+          "ativo": true,
+          "qtde": 13,
+          "soma": 5116.93,
+          "media": 393.61,
+          "liquida": 236.166
+        },
+        {
+          "nome": "Farias",
+          "bairro": "Vila Lobos",
+          "ativo": true,
+          "qtde": 8,
+          "soma": 2696.27,
+          "media": 337.03375,
+          "liquida": 202.22025
+        },
+        {
+          "nome": "Mini Ragnini",
+          "bairro": "Vila Lobos",
+          "ativo": true,
+          "qtde": 7,
+          "soma": 1121.5900000000001,
+          "media": 160.22714285714287,
+          "liquida": 96.13628571428572
+        },
+        {
+          "nome": "M Lopes",
+          "bairro": "Vila Lobos",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 380.98,
+          "media": 126.99333333333334,
+          "liquida": 76.196
+        },
+        {
+          "nome": "Limas Mercado",
+          "bairro": "Vila Lobos",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 315.31,
+          "media": 105.10333333333334,
+          "liquida": 63.062
+        },
+        {
+          "nome": "M Santos",
+          "bairro": "Vila Lobos",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 280.11,
+          "media": 93.37,
+          "liquida": 56.022
+        },
+        {
+          "nome": "Mercado Maciel",
+          "bairro": "Vila Lobos",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 323.94,
+          "media": 53.99,
+          "liquida": 32.394
+        }
+      ]
+    },
+    {
+      "key": "VILA NOVA",
+      "bairro": "Vila Nova",
+      "grafias": [
+        "VILA NOVA"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 541.158,
+      "clientes": [
+        {
+          "nome": "G Gambino Fenavinho Bento",
+          "bairro": "VILA NOVA",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1803.8600000000001,
+          "media": 901.9300000000001,
+          "liquida": 541.158
+        }
+      ]
+    },
+    {
+      "key": "VILA SANTANA",
+      "bairro": "Vila Santana",
+      "grafias": [
+        "VILA SANTANA"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 710.982,
+      "clientes": [
+        {
+          "nome": "Mercado Teixeira",
+          "bairro": "VILA SANTANA",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 2369.94,
+          "media": 1184.97,
+          "liquida": 710.982
+        }
+      ]
+    },
+    {
+      "key": "VILA SAO JOAO 1 DISTRITO",
+      "bairro": "Vila São João 1º Distrito",
+      "grafias": [
+        "VILA SAO JOAO 1 DISTRITO"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 457.926,
+      "clientes": [
+        {
+          "nome": "Lancheria Do Zeca",
+          "bairro": "VILA SAO JOAO 1 DISTRITO",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 763.21,
+          "media": 763.21,
+          "liquida": 457.926
+        }
+      ]
+    },
+    {
+      "key": "VILA UNIDOS",
+      "bairro": "Vila Unidos",
+      "grafias": [
+        "VILA UNIDOS"
+      ],
+      "qtdeClientes": 1,
+      "qtdeComVendas": 1,
+      "somaMediasLiquidas": 149.412,
+      "clientes": [
+        {
+          "nome": "Unidos",
+          "bairro": "VILA UNIDOS",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 249.02,
+          "media": 249.02,
+          "liquida": 149.412
+        }
+      ]
+    },
+    {
+      "key": "(SEM BAIRRO)",
+      "bairro": "(SEM BAIRRO)",
+      "grafias": [
+        "(SEM BAIRRO)",
+        "0"
+      ],
+      "qtdeClientes": 31,
+      "qtdeComVendas": 27,
+      "somaMediasLiquidas": 6344.214495604395,
+      "clientes": [
+        {
+          "nome": "Eskimo Crisan",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 2230.9,
+          "media": 1115.45,
+          "liquida": 669.27
+        },
+        {
+          "nome": "Eskimo Cinquentenario",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 6564.96,
+          "media": 1094.16,
+          "liquida": 656.496
+        },
+        {
+          "nome": "Padaria Santos",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": false,
+          "qtde": 1,
+          "soma": 782.15,
+          "media": 782.15,
+          "liquida": 469.28999999999996
+        },
+        {
+          "nome": "Formaggio",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 667.16,
+          "media": 667.16,
+          "liquida": 400.296
+        },
+        {
+          "nome": "Mercado Santos Possamai",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 1220,
+          "media": 610,
+          "liquida": 366
+        },
+        {
+          "nome": "Casa Pano",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 607.12,
+          "media": 607.12,
+          "liquida": 364.272
+        },
+        {
+          "nome": "Trio And Pizzas",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 2416.82,
+          "media": 604.205,
+          "liquida": 362.523
+        },
+        {
+          "nome": "Parque Dos Peixes",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 542.9,
+          "media": 542.9,
+          "liquida": 325.73999999999995
+        },
+        {
+          "nome": "Boteco 80",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 13,
+          "soma": 6155.099999999999,
+          "media": 473.4692307692307,
+          "liquida": 284.0815384615384
+        },
+        {
+          "nome": "Quadra Lazzaretti",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 371.13,
+          "media": 371.13,
+          "liquida": 222.678
+        },
+        {
+          "nome": "Zotti Tijuca",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 6,
+          "soma": 2121.02,
+          "media": 353.50333333333333,
+          "liquida": 212.102
+        },
+        {
+          "nome": "M Aurora",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 15,
+          "soma": 5204.71,
+          "media": 346.98066666666665,
+          "liquida": 208.18839999999997
+        },
+        {
+          "nome": "Conv Nova Padua",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 333.13,
+          "media": 333.13,
+          "liquida": 199.878
+        },
+        {
+          "nome": "Serra Gelada",
+          "bairro": "0",
+          "ativo": false,
+          "qtde": 2,
+          "soma": 656.87,
+          "media": 328.435,
+          "liquida": 197.061
+        },
+        {
+          "nome": "Temporario Rota 2",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 1282.34,
+          "media": 320.585,
+          "liquida": 192.35099999999997
+        },
+        {
+          "nome": "M Uniao",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 560.11,
+          "media": 280.055,
+          "liquida": 168.033
+        },
+        {
+          "nome": "Leony",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 2,
+          "soma": 512.34,
+          "media": 256.17,
+          "liquida": 153.702
+        },
+        {
+          "nome": "Fruteira Da Ana",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 7,
+          "soma": 1556.88,
+          "media": 222.4114285714286,
+          "liquida": 133.44685714285714
+        },
+        {
+          "nome": "Tim Maia Barber",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 655.56,
+          "media": 218.51999999999998,
+          "liquida": 131.112
+        },
+        {
+          "nome": "M Piffer",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 641.26,
+          "media": 213.75333333333333,
+          "liquida": 128.25199999999998
+        },
+        {
+          "nome": "Formaggio",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 178.31,
+          "media": 178.31,
+          "liquida": 106.986
+        },
+        {
+          "nome": "M Nostra Gente",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 10,
+          "soma": 1653.2699999999998,
+          "media": 165.32699999999997,
+          "liquida": 99.19619999999998
+        },
+        {
+          "nome": "Pao De Mel",
+          "bairro": "(SEM BAIRRO)",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 162,
+          "media": 162,
+          "liquida": 97.2
+        },
+        {
+          "nome": "M Sao Pedro",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 3,
+          "soma": 297.76,
+          "media": 99.25333333333333,
+          "liquida": 59.55199999999999
+        },
+        {
+          "nome": "Rezzadori",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 4,
+          "soma": 335.29,
+          "media": 83.8225,
+          "liquida": 50.2935
+        },
+        {
+          "nome": "Mercado Hs",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 1,
+          "soma": 81.45,
+          "media": 81.45,
+          "liquida": 48.87
+        },
+        {
+          "nome": "Copacabana",
+          "bairro": "0",
+          "ativo": false,
+          "qtde": 1,
+          "soma": 62.24,
+          "media": 62.24,
+          "liquida": 37.344
+        },
+        {
+          "nome": "Gigetto",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Maria Da Toca",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Quetal",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        },
+        {
+          "nome": "Sabor De Lar Pompeia",
+          "bairro": "0",
+          "ativo": true,
+          "qtde": 0,
+          "soma": 0,
+          "media": 0,
+          "liquida": 0
+        }
+      ]
+    }
+  ]
+}

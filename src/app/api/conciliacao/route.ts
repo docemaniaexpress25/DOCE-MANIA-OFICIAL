@@ -104,12 +104,24 @@ export async function GET(req: NextRequest) {
 
   // ---------- FILA 3: linhas BOLETO pendentes no CAIXA (aguardando a trigger 167)
   try {
-    const { data } = await db
+    // BLOCO 267: boleto EXCLUÍDO (excluido=true) não conta — se a coluna não
+    // existe ainda (SQL 267 pendente), refaz sem o filtro.
+    let r3 = await db
       .from('caixa_pagamentos')
       .select('valor')
       .eq('metodo', 'BOLETO')
       .is('pago_em', null)
+      .eq('excluido', false)
       .limit(1000);
+    if (r3.error && /excluido/i.test(String(r3.error?.message || ''))) {
+      r3 = await db
+        .from('caixa_pagamentos')
+        .select('valor')
+        .eq('metodo', 'BOLETO')
+        .is('pago_em', null)
+        .limit(1000);
+    }
+    const { data } = r3;
     const rows = (data || []) as Array<{ valor: number }>;
     filas.caixaBoletosPendentes = {
       qtde: rows.length,

@@ -126,6 +126,19 @@ let pagoEmOkCache: boolean | null = null;
 // a coluna só dá o número sequencial estável do recibo.
 let reciboNumOkCache: boolean | null = null;
 
+// ---------------------------------------------------------------------------
+// BLOCO 267 — EXCLUSÃO LÓGICA: o EXCLUIR NÃO apaga mais a linha do ledger;
+// marca excluido=true (+ quem/quando). A linha continua no ledger, então a
+// chave sale_id+metodo+valor segue existindo e as TRIGGERS (165/252) e o
+// backfill NÃO recriam o pagamento — antes, apagava e o valor VOLtava (o dono
+// via "foi excluído" mas o caixa não descontava). Totais e listas filtram
+// excluido=false. Fallback: SQL 267 pendente -> segue sem o filtro.
+// ---------------------------------------------------------------------------
+let excluidoOkCache: boolean | null = null;
+function ehErroExcluido(e: any): boolean {
+  return /excluido/i.test(String(e?.message || '') + String(e?.details || ''));
+}
+
 function erroColunaFaltando(e: any): boolean {
   const code = String(e?.code || e?.details?.code || '');
   return code === '42703' || /pago_em|does not exist|schema cache/i.test(String(e?.message || ''));
@@ -137,12 +150,13 @@ function erroColunaFaltando(e: any): boolean {
  *  vai prender (antes, com 600, um caixa com mais de 600 pagamentos à vista
  *  gravaria totais MENORES que o real — números não reais). */
 function openLedgerQuery(supabase: any, campos: string, limite = 600) {
-  const q = supabase
+  let q = supabase
     .from('caixa_pagamentos')
     .select(campos)
-    .is('fechamento_id', null)
-    .order('criado_em', { ascending: true })
-    .limit(limite);
+    .is('fechamento_id', null);
+  // BLOCO 267: excluído (excluido=true) NÃO conta no caixa — descontou.
+  if (excluidoOkCache !== false) q = q.eq('excluido', false);
+  q = q.order('criado_em', { ascending: true }).limit(limite);
   // pago_em IS NULL = boleto pendente (não pago). Com a coluna:
   // "metodo != BOLETO OU pago_em IS NULL" = à vista aberto + boletos pendentes.
   return pagoEmOkCache === false ? q : q.or('metodo.neq.BOLETO,pago_em.is.null');
@@ -184,6 +198,16 @@ export async function GET(req: NextRequest) {
       supabase,
       'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome'
     );
+    // BLOCO 267: coluna excluido ainda não existe (SQL 267 pendente) — retry
+    // SEM o filtro (tem que vir ANTES do fallback do pago_em, senão o cache
+    // dele é marcado falso por engano).
+    if (rowsErr && ehErroExcluido(rowsErr) && excluidoOkCache !== false) {
+      excluidoOkCache = false;
+      ({ data: rows, error: rowsErr } = await openLedgerQuery(
+        supabase,
+        'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, comprovante, detalhe, usuario_nome'
+      ));
+    }
     // SQL 167 ainda não rodou (coluna pago_em não existe): cai no filtro antigo.
     if (rowsErr && erroColunaFaltando(rowsErr) && pagoEmOkCache !== false) {
       pagoEmOkCache = false;
@@ -234,23 +258,26 @@ export async function GET(req: NextRequest) {
     //      antes e pago agora conta como recebido NO período atual).
     // ------------------------------------------------------------------
     let boletosTodas: any[] = [];
-    const bqBase = supabase
-      .from('caixa_pagamentos')
-      .select('id, criado_em, pago_em, valor, cliente, sale_id, detalhe')
-      .is('fechamento_id', null)
-      .eq('metodo', 'BOLETO')
-      .order('criado_em', { ascending: false })
-      .limit(2000);
-    const { data: bqData, error: bqErr } = await bqBase;
-    if (bqErr && erroColunaFaltando(bqErr) && pagoEmOkCache !== false) {
-      pagoEmOkCache = false;
-      const alt = await supabase
+    const bqCampos = 'id, criado_em, pago_em, valor, cliente, sale_id, detalhe';
+    const bqCamposSem = 'id, criado_em, valor, cliente, sale_id, detalhe';
+    const bqMonta = (comPago: boolean, comExcluido: boolean) => {
+      let bq = supabase
         .from('caixa_pagamentos')
-        .select('id, criado_em, valor, cliente, sale_id, detalhe')
+        .select(comPago ? bqCampos : bqCamposSem)
         .is('fechamento_id', null)
-        .eq('metodo', 'BOLETO')
-        .order('criado_em', { ascending: false })
-        .limit(2000);
+        .eq('metodo', 'BOLETO');
+      // BLOCO 267: boleto excluído pelo admin NÃO conta.
+      if (comExcluido) bq = bq.eq('excluido', false);
+      return bq.order('criado_em', { ascending: false }).limit(2000);
+    };
+    const { data: bqData, error: bqErr } = await bqMonta(pagoEmOkCache !== false, excluidoOkCache !== false);
+    if (bqErr && ehErroExcluido(bqErr) && excluidoOkCache !== false) {
+      excluidoOkCache = false; // SQL 267 pendente: segue sem o filtro
+      const alt = await bqMonta(pagoEmOkCache !== false, false);
+      boletosTodas = (alt.data || []).map((r: any) => ({ ...r, pago_em: null }));
+    } else if (bqErr && erroColunaFaltando(bqErr) && pagoEmOkCache !== false) {
+      pagoEmOkCache = false;
+      const alt = await bqMonta(false, excluidoOkCache !== false);
       boletosTodas = (alt.data || []).map((r: any) => ({ ...r, pago_em: null }));
     } else if (!bqErr) {
       boletosTodas = bqData || [];
@@ -505,13 +532,29 @@ export async function POST(req: NextRequest) {
       if (rowEx.fechamento_id) {
         return NextResponse.json({ ok: false, error: 'Esse registro já está em um caixa FECHADO — histórico imutável.' }, { status: 409 });
       }
-      // Dupla trava: apaga por id E só se ainda estiver aberto
-      const { error: delErr } = await supabase
+      // BLOCO 267 — exclusão LÓGICA (o bug: apagava e o valor VOLtava, porque
+      // as triggers 165/252 e o backfill recriavam o pagamento na próxima
+      // leitura). Marca excluido=true (+ quem/quando) em vez de apagar: a
+      // chave sale_id+metodo+valor segue no ledger, NADA recria o lançamento
+      // e os totais filtram excluido=false — o valor DESCONTA do caixa de vez.
+      let nomeQuem: string | null = null;
+      if (session.sub && !/^ADMIN$/.test(session.sub)) {
+        const { data: uu } = await supabase.from('app_users').select('nome').eq('id', session.sub).limit(1).maybeSingle();
+        nomeQuem = (uu as any)?.nome || null;
+      }
+      const updEx = await supabase
         .from('caixa_pagamentos')
-        .delete()
+        .update({
+          excluido: true,
+          excluido_em: new Date().toISOString(),
+          excluido_por: nomeQuem || session.sub || 'admin',
+        })
         .eq('id', idExcluir)
         .is('fechamento_id', null);
-      if (delErr) throw delErr;
+      if (updEx.error && ehErroExcluido(updEx.error)) {
+        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 267 no Supabase (arquivo /bloco267-caixa-excluir-desconta.sql) e tente de novo — sem ele, excluir não desconta.' }, { status: 503 });
+      }
+      if (updEx.error) throw updEx.error;
       return NextResponse.json({
         ok: true,
         excluido: {
@@ -694,33 +737,53 @@ export async function POST(req: NextRequest) {
       // Prende SOMENTE os pagamentos À VISTA (167): os boletos pendentes
       // continuam com fechamento_id null — sobrevivem ao fechamento até o
       // pagamento a prazo ocorrer.
-      const { error: upErr } = await supabase
-        .from('caixa_pagamentos')
-        .update({ fechamento_id: fech.id })
-        .is('fechamento_id', null)
-        .neq('metodo', 'BOLETO');
+      // BLOCO 267: excluídos (excluido=true) NÃO são presos — já saíram do
+      // caixa e PRECISAM continuar com fechamento_id null, senão as triggers
+      // (165: só enxerga linhas abertas) recriariam o lançamento na próxima
+      // atualização da venda.
+      const prender = async (comExcluido: boolean) => {
+        let q = supabase
+          .from('caixa_pagamentos')
+          .update({ fechamento_id: fech.id })
+          .is('fechamento_id', null)
+          .neq('metodo', 'BOLETO');
+        if (comExcluido) q = q.eq('excluido', false);
+        return await q;
+      };
+      let preRes: any = await prender(excluidoOkCache !== false);
+      let upErr: any = preRes.error;
+      if (upErr && ehErroExcluido(upErr) && excluidoOkCache !== false) {
+        excluidoOkCache = false; // SQL 267 pendente: prende sem o filtro
+        preRes = await prender(false);
+        upErr = preRes.error;
+      }
       if (upErr) throw upErr;
 
       // Boletos pendentes que ficaram abertos (aviso na resposta/UI).
       // Resiliente: se pago_em ainda não existe (SQL 167 pendente), conta todos.
+      // BLOCO 267: boleto excluído (excluido=true) NÃO conta como pendente.
       let pendentesRows: any[] = [];
-      let bq = supabase
-        .from('caixa_pagamentos')
-        .select('valor')
-        .is('fechamento_id', null)
-        .eq('metodo', 'BOLETO');
-      if (pagoEmOkCache !== false) bq = bq.is('pago_em', null);
-      const { data: bqData, error: bqErr } = await bq;
-      if (bqErr && erroColunaFaltando(bqErr) && pagoEmOkCache !== false) {
-        pagoEmOkCache = false;
-        const alt = await supabase
+      const pendMonta = (comPago: boolean, comExcluido: boolean) => {
+        let bq = supabase
           .from('caixa_pagamentos')
           .select('valor')
           .is('fechamento_id', null)
           .eq('metodo', 'BOLETO');
+        if (comPago) bq = bq.is('pago_em', null);
+        if (comExcluido) bq = bq.eq('excluido', false);
+        return bq;
+      };
+      const bqRes = await pendMonta(pagoEmOkCache !== false, excluidoOkCache !== false);
+      if (bqRes.error && ehErroExcluido(bqRes.error) && excluidoOkCache !== false) {
+        excluidoOkCache = false; // SQL 267 pendente: segue sem o filtro
+        const alt = await pendMonta(pagoEmOkCache !== false, false);
         pendentesRows = alt.data || [];
-      } else if (!bqErr) {
-        pendentesRows = bqData || [];
+      } else if (bqRes.error && erroColunaFaltando(bqRes.error) && pagoEmOkCache !== false) {
+        pagoEmOkCache = false;
+        const alt = await pendMonta(false, excluidoOkCache !== false);
+        pendentesRows = alt.data || [];
+      } else if (!bqRes.error) {
+        pendentesRows = bqRes.data || [];
       }
       const boletosPendentes = {
         qtde: pendentesRows.length,

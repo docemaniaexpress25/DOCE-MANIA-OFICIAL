@@ -46,6 +46,19 @@ const DIAS_BACKFILL = 90;
 // mesmo padrão do /api/caixa: cache por instância + fallback automático no 42703.
 let reciboIndOkCache: boolean | null = null;
 let vendedorIdOkCache: boolean | null = null;
+// BLOCO 267 — EXCLUSÃO LÓGICA (bug do "diz que excluiu mas não desconta"):
+// apagar a linha NÃO resolve — o backfill (GET/FECHAR) e as triggers SQL
+// (252/165) recriam o pagamento, porque a venda continua DINHEIRO/PIX PAGO
+// PRONTA em sales. Agora EXCLUIR marca excluido=true (+ quem/quando) e a
+// linha CONTINUA no ledger: a chave sale_id+metodo+valor segue existindo,
+// nada recria — e os totais filtram excluido=false. O valor DESCONTA de vez.
+let excluidoOkCache: boolean | null = null;
+function filtroExcluido(q: any): any {
+  return excluidoOkCache === false ? q : q.eq('excluido', false);
+}
+function ehErroExcluido(e: any): boolean {
+  return /excluido/i.test(String(e?.message || '') + String(e?.details || ''));
+}
 
 function erroColunaFaltando(e: any): boolean {
   const code = String(e?.code || e?.details?.code || '');
@@ -221,17 +234,24 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
 async function visaoLista(supabase: any): Promise<any> {
   const vendedores = await carregarVendedores(supabase);
 
-  const q = (porId: boolean) =>
-    supabase
+  // BLOCO 267: excluídos (excluido=true) NÃO contam no card do vendedor.
+  const q = (porId: boolean, comExcluido: boolean) => {
+    let x = supabase
       .from('caixa_pagamentos')
       .select(porId ? 'vendedor_id, vendedor, metodo, valor' : 'vendedor, metodo, valor')
       .is('fechamento_id', null)
-      .in('metodo', ['DINHEIRO', 'PIX'])
-      .limit(5000);
-  let { data: linhas, error: lErr } = await q(vendedorIdOkCache !== false);
+      .in('metodo', ['DINHEIRO', 'PIX']);
+    if (comExcluido) x = x.eq('excluido', false);
+    return x.limit(5000);
+  };
+  let { data: linhas, error: lErr } = await q(vendedorIdOkCache !== false, excluidoOkCache !== false);
+  if (lErr && ehErroExcluido(lErr) && excluidoOkCache !== false) {
+    excluidoOkCache = false; // SQL 267 pendente: segue sem o filtro
+    ({ data: linhas, error: lErr } = await q(vendedorIdOkCache !== false, false));
+  }
   if (lErr && erroColunaFaltando(lErr) && vendedorIdOkCache !== false) {
     vendedorIdOkCache = false;
-    ({ data: linhas, error: lErr } = await q(false));
+    ({ data: linhas, error: lErr } = await q(false, excluidoOkCache !== false));
   }
   // Tabela pode nem existir ainda (SQL 118 pendente) — devolve zeros.
   const idPorNome = new Map(vendedores.map((v: any) => [String(v.nome || '').trim().toLowerCase(), String(v.id)]));
@@ -266,6 +286,54 @@ async function visaoLista(supabase: any): Promise<any> {
     };
   });
   return lista;
+}
+
+// ---------------------------------------------------------------------------
+// BLOCO 267: LEDGER ABERTO do vendedor em UM lugar (GET e FECHAR usam o mesmo
+// filtro) — SOMENTE à vista recebido na hora (Dinheiro/Pix, BLOCO 252), com
+// fallbacks de colunas em cadeia: excluido (SQL 267) -> recibo_numero ->
+// vendedor_id (só pelo nome). Excluídos (excluido=true) NÃO entram na lista
+// nem nos totais — é o que faz a exclusão DESCONTAR do caixa.
+// ---------------------------------------------------------------------------
+async function buscaLedgerVendedor(
+  supabase: any,
+  vid: string,
+  vnome: string,
+  limite: number,
+): Promise<any> {
+  const monta = (comRecibo: boolean, comVid: boolean, comExcluido: boolean) => {
+    const sel = comRecibo
+      ? 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome, recibo_numero'
+      : 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome';
+    let q = supabase
+      .from('caixa_pagamentos')
+      .select(sel)
+      .is('fechamento_id', null)
+      .in('metodo', ['DINHEIRO', 'PIX']);
+    if (comExcluido) q = q.eq('excluido', false); // BLOCO 267: excluído não conta
+    if (comVid) q = q.or(filtroVendedor(vid, vnome));
+    else q = q.eq('vendedor', vnome);
+    return q.order('criado_em', { ascending: true }).limit(limite);
+  };
+  let res: any = null;
+  for (let tent = 0; tent < 4; tent++) {
+    res = await monta(reciboIndOkCache !== false, vendedorIdOkCache !== false, excluidoOkCache !== false);
+    if (!res.error) break;
+    if (ehErroExcluido(res.error) && excluidoOkCache !== false) {
+      excluidoOkCache = false; // SQL 267 pendente: segue sem o filtro (caminho antigo)
+      continue;
+    }
+    if (erroColunaFaltando(res.error) && reciboIndOkCache !== false) {
+      reciboIndOkCache = false;
+      continue;
+    }
+    if (erroColunaFaltando(res.error) && vendedorIdOkCache !== false) {
+      vendedorIdOkCache = false;
+      continue;
+    }
+    break; // outro erro: devolve como veio
+  }
+  return res;
 }
 
 export async function GET(req: NextRequest) {
@@ -326,43 +394,10 @@ export async function GET(req: NextRequest) {
     // LEDGER ABERTO do vendedor: SOMENTE à vista recebido na hora
     // (Dinheiro/Pix). BLOCO 252: a prazo e depósito NÃO entram.
     // ------------------------------------------------------------------
-    const camposPg = reciboIndOkCache === false
-      ? 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome'
-      : 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome, recibo_numero';
-
-    let vistaRes: any = await supabase
-      .from('caixa_pagamentos')
-      .select(camposPg)
-      .is('fechamento_id', null)
-      .in('metodo', ['DINHEIRO', 'PIX'])
-      .or(filtroVendedor(vid, vnome))
-      .order('criado_em', { ascending: true })
-      .limit(600);
-    if (vistaRes.error && erroColunaFaltando(vistaRes.error) && reciboIndOkCache !== false) {
-      reciboIndOkCache = false;
-      vistaRes = await supabase
-        .from('caixa_pagamentos')
-        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome')
-        .is('fechamento_id', null)
-        .in('metodo', ['DINHEIRO', 'PIX'])
-        .or(filtroVendedor(vid, vnome))
-        .order('criado_em', { ascending: true })
-        .limit(600);
-    }
+    // BLOCO 267: leitura do ledger em UM lugar (mesmos fallbacks do FECHAR).
+    const vistaRes: any = await buscaLedgerVendedor(supabase, vid, vnome, 600);
     if (vistaRes.error && sqlFaltando(vistaRes.error)) {
       return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 252 (caixa por vendedor — pronta entrega).' }, { status: 503 });
-    }
-    if (vistaRes.error && erroColunaFaltando(vistaRes.error) && vendedorIdOkCache !== false) {
-      // vendedor_id ainda não existe (SQL pendente): retry só pelo nome
-      vendedorIdOkCache = false;
-      vistaRes = await supabase
-        .from('caixa_pagamentos')
-        .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome')
-        .is('fechamento_id', null)
-        .in('metodo', ['DINHEIRO', 'PIX'])
-        .eq('vendedor', vnome)
-        .order('criado_em', { ascending: true })
-        .limit(600);
     }
     if (vistaRes.error) throw vistaRes.error;
 
@@ -503,12 +538,29 @@ export async function POST(req: NextRequest) {
       if (rowEx.fechamento_id) {
         return NextResponse.json({ ok: false, error: 'Esse registro já está em um caixa FECHADO — histórico imutável.' }, { status: 409 });
       }
-      const { error: delErr } = await supabase
+      // BLOCO 267 — exclusão LÓGICA (o bug: apagava e o valor VOLtava, porque
+      // o backfill e as triggers recriavam o pagamento na próxima leitura).
+      // Marca excluido=true (+ quem/quando) em vez de apagar: a chave
+      // sale_id+metodo+valor segue no ledger, NADA recria o lançamento e os
+      // totais filtram excluido=false — o valor DESCONTA do caixa de vez.
+      let nomeQuem: string | null = null;
+      if (session.sub && !/^ADMIN$/.test(session.sub)) {
+        const { data: uu } = await supabase.from('app_users').select('nome').eq('id', session.sub).limit(1).maybeSingle();
+        nomeQuem = (uu as any)?.nome || null;
+      }
+      const updEx = await supabase
         .from('caixa_pagamentos')
-        .delete()
+        .update({
+          excluido: true,
+          excluido_em: new Date().toISOString(),
+          excluido_por: nomeQuem || session.sub || 'admin',
+        })
         .eq('id', idExcluir)
         .is('fechamento_id', null);
-      if (delErr) throw delErr;
+      if (updEx.error && ehErroExcluido(updEx.error)) {
+        return NextResponse.json({ ok: false, error: 'Banco desatualizado: rode o SQL do Bloco 267 no Supabase (arquivo /bloco267-caixa-excluir-desconta.sql) e tente de novo — sem ele, excluir não desconta.' }, { status: 503 });
+      }
+      if (updEx.error) throw updEx.error;
       return NextResponse.json({
         ok: true,
         excluido: {
@@ -547,36 +599,9 @@ export async function POST(req: NextRequest) {
       // Backfill ANTES de fechar: o snapshot precisa bater com o real
       await backfillVendedor(supabase, vid, vnome);
 
-      const q = (limite: number, comRecibo: boolean) => {
-        const sel = comRecibo
-          ? 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome, recibo_numero'
-          : 'id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome';
-        return supabase
-          .from('caixa_pagamentos')
-          .select(sel)
-          .is('fechamento_id', null)
-          .in('metodo', ['DINHEIRO', 'PIX'])
-          .or(filtroVendedor(vid, vnome))
-          .order('criado_em', { ascending: true })
-          .limit(limite);
-      };
-      let rows: any; let rowsErr: any;
-      ({ data: rows, error: rowsErr } = await q(5000, reciboIndOkCache !== false));
-      if (rowsErr && erroColunaFaltando(rowsErr) && reciboIndOkCache !== false) {
-        reciboIndOkCache = false;
-        ({ data: rows, error: rowsErr } = await q(5000, false));
-      }
-      if (rowsErr && erroColunaFaltando(rowsErr) && vendedorIdOkCache !== false) {
-        vendedorIdOkCache = false;
-        ({ data: rows, error: rowsErr } = await supabase
-          .from('caixa_pagamentos')
-          .select('id, criado_em, origem, sale_id, cliente, vendedor, metodo, valor, detalhe, usuario_nome')
-          .is('fechamento_id', null)
-          .in('metodo', ['DINHEIRO', 'PIX'])
-          .eq('vendedor', vnome)
-          .order('criado_em', { ascending: true })
-          .limit(5000));
-      }
+      // BLOCO 267: mesma leitura do GET (mesmos fallbacks, excluido=false —
+      // o excluído não entra no fechamento).
+      const { data: rows, error: rowsErr } = await buscaLedgerVendedor(supabase, vid, vnome, 5000);
       if (rowsErr) throw rowsErr;
 
       const trava = ((rows || []) as any[]);
@@ -644,23 +669,34 @@ export async function POST(req: NextRequest) {
       if (fErr) throw fErr;
 
       // ZERA: prende o à vista DO VENDEDOR no fechamento (novo período começa vazio)
-      const upd = supabase
-        .from('caixa_pagamentos')
-        .update({ fechamento_id: fech.id })
-        .is('fechamento_id', null)
-        .in('metodo', ['DINHEIRO', 'PIX'])
-        .or(filtroVendedor(vid, vnome));
-      const { error: upErr } = await upd;
-      if (upErr && erroColunaFaltando(upErr) && vendedorIdOkCache !== false) {
-        vendedorIdOkCache = false;
-        const { error: upErr2 } = await supabase
+      // BLOCO 267: excluídos (excluido=true) NÃO são presos — já saíram do
+      // caixa e PRECISAM continuar com fechamento_id null, senão a trigger
+      // 165 (que só enxerga linhas abertas) recriaria o lançamento na próxima
+      // atualização da venda.
+      const prender = async (comExcluido: boolean, comVid: boolean) => {
+        let q = supabase
           .from('caixa_pagamentos')
           .update({ fechamento_id: fech.id })
           .is('fechamento_id', null)
-          .in('metodo', ['DINHEIRO', 'PIX'])
-          .eq('vendedor', vnome);
-        if (upErr2) throw upErr2;
-      } else if (upErr) {
+          .in('metodo', ['DINHEIRO', 'PIX']);
+        if (comExcluido) q = q.eq('excluido', false);
+        if (comVid) q = q.or(filtroVendedor(vid, vnome));
+        else q = q.eq('vendedor', vnome);
+        return await q;
+      };
+      let preRes: any = await prender(excluidoOkCache !== false, vendedorIdOkCache !== false);
+      let upErr: any = preRes.error;
+      if (upErr && ehErroExcluido(upErr) && excluidoOkCache !== false) {
+        excluidoOkCache = false; // SQL 267 pendente: prende sem o filtro
+        preRes = await prender(false, vendedorIdOkCache !== false);
+        upErr = preRes.error;
+      }
+      if (upErr && erroColunaFaltando(upErr) && vendedorIdOkCache !== false) {
+        vendedorIdOkCache = false;
+        preRes = await prender(excluidoOkCache !== false, false);
+        upErr = preRes.error;
+      }
+      if (upErr) {
         // BLOCO 262 — CAUSA RAIZ DO "erro ao fechar": a FK antiga do SQL 118
         // (caixa_pagamentos.fechamento_id -> caixa_fechamentos_geral) recusa o
         // id do fechamento POR VENDEDOR (23503). O fechamento era gravado, as

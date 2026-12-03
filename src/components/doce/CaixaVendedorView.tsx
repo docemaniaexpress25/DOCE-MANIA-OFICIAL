@@ -334,7 +334,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
         showToast?.(String(d?.error || 'Nao foi possivel excluir o registro.'), 'error');
         return;
       }
-      showToast?.('Registro excluído do caixa (a venda não é tocada).', 'success');
+      showToast?.('Registro excluído do caixa — o valor já DESCONTA do total.', 'success');
       setExcluirAlvo(null);
       void carregar(true, eVendedor ? undefined : vendedorAtual?.id, true);
     } catch {

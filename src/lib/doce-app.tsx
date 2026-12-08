@@ -107,6 +107,23 @@ const SecretarioShell: React.FC<{ user: User; melhorias: MelhoriasFlags; product
   );
 };
 
+// ============================================================================
+// BLOCO 269: ordenacao dos products pela ordem manual (productOrder).
+// Extraida do carregamento inicial para os REFETCHS de products (sync
+// transacional e retorno ao primeiro plano) reproduzirem a MESMA regra —
+// sem isso, cada refetch embaralharia a ordem manual da lista de produtos.
+// ============================================================================
+const sortProductsPorOrdem = (lista: Product[], order: string[]): Product[] => {
+  return [...lista].sort((a, b) => {
+    const idxA = order.indexOf(a.id);
+    const idxB = order.indexOf(b.id);
+    if (idxA === -1 && idxB === -1) return 0;
+    if (idxA === -1) return 1;
+    if (idxB === -1) return -1;
+    return idxA - idxB;
+  });
+};
+
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => loadLocalState('currentUser', null));
   
@@ -122,6 +139,11 @@ const App: React.FC = () => {
   // BLOCO 62: chave Pix do RECEBIMENTO (QR gerado na entrega) — editavel em Configurações
   const [pixChave, setPixChave] = useState<string>("");
   const [productOrder, setProductOrder] = useState<string[]>([]);
+  // BLOCO 269: ref espelha a ordem manual — o fetchTransactionalData (deps [])
+  // ordena o refetch de products sem mudar de identidade (o realtime nao
+  // re-assina o canal a cada mudanca de ordem).
+  const productOrderRef = useRef<string[]>([]);
+  useEffect(() => { productOrderRef.current = productOrder; }, [productOrder]);
   const [clientOrder, setClientOrder] = useState<string[]>([]);
   // BLOCO 23: ordem do PORTAL (catálogo do cliente) — NÃO mexe na ordem do PDV
   const [catalogoOrder, setCatalogoOrder] = useState<string[]>([]);
@@ -318,14 +340,21 @@ const App: React.FC = () => {
     if (roleRef.current === 'ENTREGADOR') return;
     // allSettled: uma query que falhar NAO mais zera as outras (antes, se qualquer
     // uma das 7 falhasse, cargas/vendas/comissoes ficavam vazias em silencio).
-    const [sR, cR, pR, mR, cgR, cgpR, exR] = await Promise.allSettled([
+    // BLOCO 269: products ENTROU no refetch transacional (8a consulta). A baixa
+    // da pre-venda roda no SERVIDOR no registro (BLOCO 88), mas products so era
+    // buscado no LOGIN — os OUTROS aparelhos (admin, separacao, secretaria)
+    // viam o saldo VELHO pra sempre (o dono: "vende na pre-venda e o estoque
+    // nao da baixa; erro na separacao do pedido"). Agora todo sync transacional
+    // — inclusive o realtime de INSERT em sales — traz o estoque atualizado.
+    const [sR, cR, pR, mR, cgR, cgpR, exR, prR] = await Promise.allSettled([
       saleService.getAllSales(),
       commissionService.getAllCommissions(),
       commissionService.getAllPayouts(),
       messageService.getAllMessages(),
       cargaService.getAllCargas(),
       cargaService.getAllCargasPendentes(),
-      expenseService.getAllExpenses()
+      expenseService.getAllExpenses(),
+      productService.getAllProducts()
     ]);
     if (sR.status === 'fulfilled') {
       // BLOCO 13: pre-venda so vira "venda" quando a entrega e confirmada.
@@ -339,7 +368,21 @@ const App: React.FC = () => {
     if (cgR.status === 'fulfilled') setCargas(cgR.value); else console.error('[dados] cargas:', cgR.reason);
     if (cgpR.status === 'fulfilled') setCargasPendentes(cgpR.value); else console.error('[dados] cargas pendentes:', cgpR.reason);
     if (exR.status === 'fulfilled') setExpenses(exR.value); else console.error('[dados] despesas:', exR.reason);
+    if (prR.status === 'fulfilled') setProducts(sortProductsPorOrdem(prR.value, productOrderRef.current));
+    else console.error('[dados] produtos:', prR.reason);
     if (cgR.status === 'fulfilled' && cgpR.status === 'fulfilled') setCargasLoaded(true);
+  }, []);
+
+  // BLOCO 269: refetch LEVE (so products/estoque) — roda quando o aparelho
+  // volta pro primeiro plano. Quem separa o pedido abre o app e olha o saldo:
+  // garantia de estoque fresco ao abrir, mesmo que o realtime nao tenha
+  // disparado enquanto o aparelho ficou em segundo plano.
+  const refetchProducts = useCallback(async () => {
+    if (roleRef.current === 'ENTREGADOR') return;
+    try {
+      const p = await productService.getAllProducts();
+      setProducts(sortProductsPorOrdem(p, productOrderRef.current));
+    } catch { /* silencioso — a proxima sincronizacao tenta de novo */ }
   }, []);
 
   const fetchCoreData = useCallback(async () => {
@@ -379,16 +422,9 @@ const App: React.FC = () => {
       setCategories(cats);
       setSubcategories(subs);
       
-      const order = settings.productOrder || [];
-      const sortedProducts = [...p].sort((a, b) => {
-        const idxA = order.indexOf(a.id);
-        const idxB = order.indexOf(b.id);
-        if (idxA === -1 && idxB === -1) return 0;
-        if (idxA === -1) return 1;
-        if (idxB === -1) return -1;
-        return idxA - idxB;
-      });
-      setProducts(sortedProducts);
+      // BLOCO 269: ordenacao extraida (sortProductsPorOrdem) — a MESMA regra
+      // dos refetchs de products (transacional e retorno ao primeiro plano).
+      setProducts(sortProductsPorOrdem(p, settings.productOrder || []));
 
       await fetchTransactionalData();
     } catch (e) {
@@ -522,9 +558,13 @@ const App: React.FC = () => {
       timeoutId = setTimeout(run, 2000);
     };
     const onVisible = () => {
-      if (typeof document !== 'undefined' && !document.hidden && stale) {
-        stale = false;
-        fetchTransactionalData();
+      if (typeof document !== 'undefined' && !document.hidden) {
+        if (stale) {
+          stale = false;
+          fetchTransactionalData();
+        } else {
+          refetchProducts(); // BLOCO 269: estoque fresco ao voltar pro app (separacao)
+        }
       }
     };
 
@@ -549,7 +589,7 @@ const App: React.FC = () => {
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(channel);
     };
-  }, [fetchTransactionalData]);
+  }, [fetchTransactionalData, refetchProducts]);
 
   useEffect(() => { if (process.env.NEXT_PUBLIC_E2E_MOCK === '1') console.log('[TRACE] fetchCoreData:', new Error().stack?.split('\n').slice(1, 5).join(' << ')); fetchCoreData(); }, [fetchCoreData]);
 

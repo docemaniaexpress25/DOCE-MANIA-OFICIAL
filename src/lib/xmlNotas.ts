@@ -9,6 +9,12 @@ import {
   MIME_HTML,
 } from './focusArquivos';
 import { getServiceClient } from './serverSupabase';
+// BLOCO 277 — DANFE A4 no LAYOUT CLÁSSICO OFICIAL para toda NF-e (modelo 55):
+// a nota importada por XML não tem PDF na Focus e ganhava um DANFE simplificado
+// próprio — o dono quer o layout clássico (canhoto, barras, grade completa) em
+// TODA NF-e A4, igual ao modelo que ele aprovou (danfe.pdf).
+import { gerarDanfeA4DeXml } from './danfeA4';
+import { getFocusConfig } from './focusNfe';
 
 /**
  * BLOCO 143 — IMPORTADOR DE XML EM LOTE (regra do dono):
@@ -223,9 +229,13 @@ function parseEventoCancelamento(xml: string): { chave: string; tpEvento: string
 }
 
 // ---------------------------------------------------------------------------
-// DANFE imprimível (HTML) — a nota de terceiro não tem PDF na Focus
+// DANFE imprimível (HTML) — NFC-e importada (modelo 65) não tem leiaute A4
 // ---------------------------------------------------------------------------
 
+/**
+ * BLOCO 277 — DANFCe simplificado (só NFC-e importada; a NF-e modelo 55 hoje
+ * sai pelo LEIAUTE CLÁSSICO OFICIAL em danfeA4.ts).
+ */
 export function gerarDanfeHtml(n: XmlNotaSaida): string {
   const esc = (s: string) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0);
@@ -323,6 +333,21 @@ export function gerarDanfeHtml(n: XmlNotaSaida): string {
     <span>Importado por XML (sistema de terceiros) · Portal Doce Mania</span>
   </div>
 </body></html>`;
+}
+
+/**
+ * BLOCO 277 — DANFE DA NOTA IMPORTADA: NF-e (modelo 55) sai no LAYOUT CLÁSSICO
+ * OFICIAL (danfeA4 — mesmo leiaute do PDF da Focus); NFC-e (modelo 65) mantém
+ * o DANFCe simplificado (cupom — o leiaute clássico não se aplica ao modelo 65).
+ * XML ilegível para o parse completo cai no simplificado (nunca perde a nota).
+ */
+function danfeDaNotaImportada(nota: XmlNotaSaida, xmlBruto: string): string {
+  if (nota.modelo === 'NFE') {
+    const cnpjConta = (getFocusConfig().cnpj || '').replace(/\D/g, '');
+    const classico = gerarDanfeA4DeXml(xmlBruto, cnpjConta);
+    if (classico) return classico;
+  }
+  return gerarDanfeHtml(nota);
 }
 
 // ---------------------------------------------------------------------------
@@ -430,7 +455,9 @@ export async function importarLoteXml(arquivos: XmlLoteArquivo[]): Promise<XmlLo
       }
 
       const doc = nota.modelo === 'NFCE' ? ('nfce' as const) : ('nfe' as const);
-      const danfeHtml = gerarDanfeHtml(nota);
+      // BLOCO 277: NF-e ganha o DANFE A4 no LEIAUTE CLÁSSICO OFICIAL;
+      // NFC-e segue o DANFCe simplificado (cupom).
+      const danfeHtml = danfeDaNotaImportada(nota, xml);
       const [xmlOk, pdfOk] = await Promise.all([
         gravarNoStorage(caminhoArquivo(doc, nota.chave, 'xml'), bytes, MIME_XML),
         gravarNoStorage(caminhoArquivo(doc, nota.chave, 'pdf', 'html'), Buffer.from(danfeHtml), MIME_HTML),

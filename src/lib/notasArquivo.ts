@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getServiceClient } from '@/lib/serverSupabase';
-import { lerArquivoNota, coletarArquivosNota, caminhoArquivo, invalidaPresenca } from '@/lib/focusArquivos';
+import { lerArquivoNota, coletarArquivosNota, caminhoArquivo, gravarNoStorage, invalidaPresenca, MIME_HTML } from '@/lib/focusArquivos';
 import { FocusDoc } from '@/lib/focusNfe';
+// BLOCO 277 — DANFE A4 no LAYOUT CLÁSSICO OFICIAL: as notas importadas por XML
+// já arquivadas com o DANFE simplificado antigo são REGERADAS no primeiro
+// download (o XML autorizado fica no nosso storage) — o dono vê o leiaute
+// clássico (modelo da Focus) em TODA NF-e A4, sem ação manual.
+import { gerarDanfeA4DeXml, MARCADOR_DANFE_A4_CLASSICO } from '@/lib/danfeA4';
 
 /**
  * SERVE O PDF (DANFE) E O XML ARQUIVADOS NO NOSSO SISTEMA — lógica única usada
@@ -64,6 +69,34 @@ export async function respostaArquivoNota(
   if (tipo === 'pdf') candidatos.push(caminhoArquivo(doc, ref, 'pdf', 'pdf'), caminhoArquivo(doc, ref, 'pdf', 'html'));
   else if (tipo === 'xml') candidatos.push(caminhoArquivo(doc, ref, 'xml'));
   else candidatos.push(caminhoArquivo(doc, ref, 'xml-cancelamento'));
+
+  // -----------------------------------------------------------------
+  // BLOCO 277 — REGERAÇÃO SILENCIOSA (idempotente): DANFE HTML de NF-e
+  // arquivado SEM o marcador do leiaute clássico (= gerado pela versão
+  // antiga, simplificada) é refeito do XML autorizado e gravado por cima;
+  // o download devolve JÁ o novo. Nota com PDF da Focus (vendas do app)
+  // nunca entra aqui: o candidato .pdf existe e é servido primeiro.
+  // -----------------------------------------------------------------
+  if (tipo === 'pdf' && doc === 'nfe') {
+    try {
+      const htmlVelho = await lerArquivoNota(caminhoArquivo(doc, ref, 'pdf', 'html'));
+      if (htmlVelho && !htmlVelho.bytes.toString('utf8').includes(MARCADOR_DANFE_A4_CLASSICO)) {
+        const xmlLocal = await lerArquivoNota(caminhoArquivo(doc, ref, 'xml'));
+        if (xmlLocal) {
+          const cnpjConta = (process.env.FOCUS_NFE_CNPJ || '').replace(/\D/g, '');
+          const novo = gerarDanfeA4DeXml(xmlLocal.bytes.toString('utf8'), cnpjConta);
+          if (novo) {
+            const bytes = Buffer.from(novo, 'utf8');
+            const gravou = await gravarNoStorage(caminhoArquivo(doc, ref, 'pdf', 'html'), bytes, MIME_HTML);
+            if (gravou) invalidaPresenca();
+            const { cliente } = await nomeCliente(client_id);
+            return resposta({ bytes, contentType: MIME_HTML, ext: 'html' }, 'NFe', numero, cliente);
+          }
+        }
+      }
+    } catch { /* regeracao é best-effort — segue o fluxo normal */ }
+  }
+
   for (const c of candidatos) {
     const a = await lerArquivoNota(c);
     if (a) {

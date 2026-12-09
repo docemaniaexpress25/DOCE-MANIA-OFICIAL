@@ -7,15 +7,22 @@ import ConfirmModal from '@/components/doce/ConfirmModal';
 import { valorPorExtenso } from '@/lib/extenso';
 
 /**
+ * BLOCO 272 — REGRA FINAL DO CAIXA (dono, 09/12/2026):
+ *   "o caixa dos vendedores deve mostrar apenas vendas a vista no dinheiro e
+ *    pix! nada de venda a prazo recebida ou nao! somente vendas a vista
+ *    efetuadas por ele! isso serve para eu conferir o caixa e fechar"
+ * O BLOCO 270 tinha incluído a prazo liquidado (boleto pago/cheque descontado)
+ * no caixa — o dono REVERTEU. A tela volta a ser EXCLUSIVA do à vista.
+ *
  * BLOCO 254 — CAIXA UNIFICADO (esta é A tela de caixa do app, sem outra):
  * o dono: "tela caixa do David e caixa dos vendedores devem ser a mesma tela
  * pq são funções iguais... lembre somente a vista dinheiro e Pix e se for
  * venda pronta entrega."
  *   - A tela exclusiva do David (CaixaFechamento) SAIU do app — o David é só
  *     mais um vendedor no filtro; vendedor logado vê o próprio caixa.
- *   - REGRA ÚNICA (252): ENTRA apenas venda à vista de PRONTA ENTREGA
- *     recebida na hora em DINHEIRO ou PIX; NÃO entra a prazo (boleto),
- *     pré-venda nem depósito.
+ *   - REGRA ÚNICA (252/272): ENTRA apenas venda à vista de PRONTA ENTREGA
+ *     recebida na hora em DINHEIRO ou PIX; NÃO entra a prazo (boleto pago ou
+ *     não, cheque, recebimento a prazo), pré-venda nem depósito.
  *   - ADMIN: filtro de vendedores (cards) -> caixa do vendedor -> FECHAR por
  *     período: recibo de entrega numerado abre sozinho e os contadores ZERAM.
  *   - Cada lançamento tem RECIBO individual (toque na linha).
@@ -34,8 +41,6 @@ interface VendedorLista {
   rota?: string | null;
   abertoDinheiro: number;
   abertoPix: number;
-  /** BLOCO 270: a prazo liquidado (boleto pago / cheque descontado) */
-  abertoPrazo?: number;
   abertoTotal: number;
   qtdeAberta: number;
 }
@@ -82,10 +87,6 @@ const METODO: Record<string, { txt: string; cls: string }> = {
   DINHEIRO: { txt: 'DINHEIRO', cls: 'bg-emerald-600 text-white' },
   PIX: { txt: 'PIX', cls: 'bg-violet-600 text-white' },
   DEPOSITO: { txt: 'DEPOSITO', cls: 'bg-gray-400 text-white' },
-  // BLOCO 270: entradas de A PRAZO LIQUIDADO (boleto pago / cheque descontado)
-  BOLETO: { txt: 'BOLETO PAGO', cls: 'bg-amber-500 text-white' },
-  CHEQUE: { txt: 'CHEQUE', cls: 'bg-teal-600 text-white' },
-  A_PRAZO: { txt: 'A PRAZO', cls: 'bg-slate-600 text-white' },
 };
 
 // ---------------------------------------------------------------------------
@@ -139,9 +140,9 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
   const [vendedorSel, setVendedorSel] = useState<string>(''); // '' = lista (gestor)
   const [vendedorAtual, setVendedorAtual] = useState<{ id: string; nome: string; rota?: string | null } | null>(null);
 
-  // Caixa aberto: à vista (dinheiro/pix) + a prazo liquidado (BLOCO 270)
+  // Caixa aberto: SÓ à vista recebido na hora — dinheiro e pix (regra 272)
   const [pagamentos, setPagamentos] = useState<PagamentoCx[]>([]);
-  const [totais, setTotais] = useState({ dinheiro: 0, pix: 0, prazo: 0, total: 0 });
+  const [totais, setTotais] = useState({ dinheiro: 0, pix: 0, total: 0 });
   const [desde, setDesde] = useState<string | null>(null);
   const [atualizadoEm, setAtualizadoEm] = useState<Date | null>(null);
 
@@ -189,7 +190,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
 
       setVendedorAtual(d.vendedor || null);
       setPagamentos((d.aberto?.pagamentos as PagamentoCx[]) || []);
-      setTotais(d.aberto?.totais || { dinheiro: 0, pix: 0, prazo: 0, total: 0 });
+      setTotais(d.aberto?.totais || { dinheiro: 0, pix: 0, total: 0 });
       setDesde(d.aberto?.desde || null);
       setHistorico((d.historico as FechamentoCx[]) || []);
       setAtualizadoEm(new Date());
@@ -230,7 +231,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
     const ext = valorPorExtenso(v);
     const dataBR = hora(p.criadoEm);
     const num = numRecibo(p.reciboNumero, p.id);
-    const formaTxt = p.metodo === 'PIX' ? 'Pix' : p.metodo === 'BOLETO' ? 'boleto pago no banco' : p.metodo === 'CHEQUE' ? 'cheque descontado' : p.metodo === 'A_PRAZO' ? 'recebimento de venda a prazo' : 'dinheiro';
+    const formaTxt = p.metodo === 'PIX' ? 'Pix' : 'dinheiro';
     const clienteTxt = esc(p.cliente || 'cliente avulso');
     const vendedorTxt = esc(p.vendedor || vendedorAtual?.nome || '');
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo nº ${num} — Recebimento</title>
@@ -276,7 +277,9 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
       `Dinheiro ${fmt(Number(f.dinheiro || 0))}`,
       `Pix ${fmt(Number(f.pix || 0))}`,
       ...(Number(f.deposito || 0) > 0 ? [`Depósito ${fmt(Number(f.deposito || 0))}`] : []),
-      // BLOCO 270: a prazo liquidado entra no recibo quando existiu no período
+      // BLOCO 270 legado: fechamentos antigos que incluiram a prazo liquidado
+      // continuam reimprimindo o recibo fiel — novos fechamentos (272) nunca
+      // têm prazo (caixa é só dinheiro/pix).
       ...(Number(f.prazo || 0) > 0 ? [`A prazo liquidado ${fmt(Number(f.prazo || 0))}`] : []),
     ].join(' · ');
     const temPrazo = Number(f.prazo || 0) > 0;
@@ -399,7 +402,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
               Somente pronta entrega · à vista recebido na hora · dinheiro e pix
             </p>
             <p className="text-[8px] text-gray-300 font-bold uppercase mt-0.5">
-              + vendas a prazo entrando automatico quando o boleto é pago ou o cheque desconta
+              desde o último fechamento · toque no vendedor para abrir o caixa
             </p>
           </div>
           <button onClick={() => void carregar(true, undefined, true)} className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center active:scale-90 shrink-0">
@@ -411,7 +414,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
         <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-md mx-1 mt-3">
           <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Total aberto de todos os vendedores</p>
           <p className="text-4xl font-black text-gray-800 mt-1 tabular-nums leading-tight">{fmt(totalGeral)}</p>
-          <p className="text-[8px] font-bold text-gray-400 uppercase mt-1.5">à vista + a prazo liquidado · {vendedores.reduce((a, v) => a + Number(v.qtdeAberta || 0), 0)} entrada(s) em aberto</p>
+          <p className="text-[8px] font-bold text-gray-400 uppercase mt-1.5">dinheiro + pix · {vendedores.reduce((a, v) => a + Number(v.qtdeAberta || 0), 0)} recebimento(s) em aberto</p>
         </div>
 
         {vendedores.length === 0 ? (
@@ -441,13 +444,6 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
                     <p className="text-base font-black text-violet-600 mt-0.5 tabular-nums">{fmt(v.abertoPix)}</p>
                   </div>
                 </div>
-                {/* BLOCO 270: a prazo liquidado (boleto pago/cheque descontado) */}
-                {Number(v.abertoPrazo || 0) > 0 && (
-                  <div className="bg-amber-50 rounded-2xl p-2.5 text-center mt-2">
-                    <p className="text-[8px] font-black text-amber-600 uppercase"><i className="fa-solid fa-barcode mr-1"></i>A prazo liquidado (boleto/cheque)</p>
-                    <p className="text-sm font-black text-amber-700 tabular-nums">{fmt(Number(v.abertoPrazo || 0))}</p>
-                  </div>
-                )}
                 <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-100">
                   <span className="text-[8px] font-bold text-gray-400 uppercase">{v.qtdeAberta} recebimento(s) em aberto</span>
                   <span className="text-sm font-black text-gray-800 tabular-nums">{fmt(v.abertoTotal)}</span>
@@ -457,7 +453,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
           </div>
         )}
         <p className="text-[8px] font-bold text-gray-300 uppercase text-center mt-4 px-4 leading-relaxed">
-          Regra do caixa: à vista de PRONTA ENTREGA recebido na hora (dinheiro e pix) + vendas a prazo entrando AUTOMÁTICO quando o boleto é pago no banco ou o cheque é descontado (bloco 270). Pré-venda e depósito não entram.
+          Regra do caixa: apenas vendas à vista de PRONTA ENTREGA recebidas na hora (dinheiro e pix). Venda a prazo — recebida ou não (boleto, cheque) —, pré-venda e depósito não entram: boleto/cheque são conferidos no Contas a Receber e o dinheiro da pré-venda no fechamento da pré-venda.
         </p>
       </div>
     );
@@ -487,7 +483,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
               Período: {desde ? `desde ${hora(desde)}` : 'primeiro lançamento'}
             </p>
             <p className="text-[8px] text-gray-300 font-bold uppercase mt-0.5">
-              à vista na hora + a prazo liquidado (boleto pago / cheque descontado)
+              apenas pronta entrega · dinheiro e pix recebidos na hora
             </p>
           </div>
         </div>
@@ -499,27 +495,22 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
         </div>
       </div>
 
-      {/* Resumo: À VISTA | A PRAZO LIQUIDADO | TOTAL DO CAIXA */}
+      {/* Resumo: DINHEIRO | PIX | TOTAL A ENTREGAR */}
       <div className="px-1 mt-3">
         <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-md">
-          <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Total do caixa (à vista + a prazo liquidado)</p>
+          <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Total a entregar (dinheiro + pix)</p>
           <p className="text-4xl font-black text-gray-800 mt-1 tabular-nums leading-tight">{fmt(totais.total)}</p>
-          <p className="text-[8px] font-bold text-gray-400 uppercase mt-1.5">{pagamentos.length} entrada(s) desde o último fechamento</p>
-          <div className="grid grid-cols-3 gap-2 mt-4">
+          <p className="text-[8px] font-bold text-gray-400 uppercase mt-1.5">{pagamentos.length} recebimento(s) desde o último fechamento</p>
+          <div className="grid grid-cols-2 gap-2 mt-4">
             <div className="bg-emerald-50 rounded-2xl p-3 text-center">
               <p className="text-[8px] font-black text-emerald-500 uppercase"><i className="fa-solid fa-money-bill-wave mr-1"></i>Dinheiro</p>
-              <p className="text-sm font-black text-emerald-600 mt-0.5 tabular-nums">{fmt(totais.dinheiro)}</p>
-              <p className="text-[7px] font-bold text-emerald-500/80 uppercase mt-0.5">{qtdeDinheiro} à vista</p>
+              <p className="text-base font-black text-emerald-600 mt-0.5 tabular-nums">{fmt(totais.dinheiro)}</p>
+              <p className="text-[7px] font-bold text-emerald-500/80 uppercase mt-0.5">{qtdeDinheiro} recebimento(s)</p>
             </div>
             <div className="bg-violet-50 rounded-2xl p-3 text-center">
               <p className="text-[8px] font-black text-violet-500 uppercase"><i className="fa-solid fa-mobile-screen mr-1"></i>Pix</p>
-              <p className="text-sm font-black text-violet-600 mt-0.5 tabular-nums">{fmt(totais.pix)}</p>
-              <p className="text-[7px] font-bold text-violet-500/80 uppercase mt-0.5">{qtdePix} à vista</p>
-            </div>
-            <div className="bg-amber-50 rounded-2xl p-3 text-center">
-              <p className="text-[8px] font-black text-amber-600 uppercase"><i className="fa-solid fa-barcode mr-1"></i>A prazo</p>
-              <p className="text-sm font-black text-amber-700 mt-0.5 tabular-nums">{fmt(totais.prazo)}</p>
-              <p className="text-[7px] font-bold text-amber-500/80 uppercase mt-0.5">boleto/cheque</p>
+              <p className="text-base font-black text-violet-600 mt-0.5 tabular-nums">{fmt(totais.pix)}</p>
+              <p className="text-[7px] font-bold text-violet-500/80 uppercase mt-0.5">{qtdePix} recebimento(s)</p>
             </div>
           </div>
         </div>
@@ -542,14 +533,14 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
       {/* Lista das entradas do período */}
       <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden mx-1 mt-4">
         <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
-          <p className="text-[9px] font-black text-gray-700 uppercase"><i className="fa-solid fa-list mr-1.5 text-gray-400"></i>Entradas do período — à vista + a prazo liquidado</p>
+          <p className="text-[9px] font-black text-gray-700 uppercase"><i className="fa-solid fa-list mr-1.5 text-gray-400"></i>Entradas à vista — dinheiro e pix</p>
           <span className="text-[8px] font-bold text-gray-300 uppercase">toque na linha = recibo</span>
         </div>
         {pagamentos.length === 0 ? (
           <div className="p-8 text-center">
             <i className="fa-solid fa-box-open text-2xl text-gray-300"></i>
             <p className="text-[9px] font-black uppercase text-gray-400 mt-3 tracking-widest">Nenhuma entrada no período — caixa zerado</p>
-            <p className="text-[8px] font-bold text-gray-300 uppercase mt-1">à vista de pronta entrega (dinheiro/pix) e a prazo liquidado (boleto pago/cheque) entram aqui automaticamente</p>
+            <p className="text-[8px] font-bold text-gray-300 uppercase mt-1">vendas à vista de pronta entrega em dinheiro ou pix entram aqui automaticamente</p>
           </div>
         ) : (
           <ul className="divide-y divide-gray-100 max-h-96 overflow-y-auto">
@@ -607,6 +598,7 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
                   dinheiro: f.totais?.dinheiro || 0,
                   pix: f.totais?.pix || 0,
                   deposito: f.totais?.deposito || 0,
+                  // fechamentos antigos (270) podem ter incluído a prazo — recibo fiel
                   prazo: Number(f.totais?.prazo || 0),
                   total: f.totais?.total || 0,
                   qtde: f.qtdePagamentos,
@@ -638,14 +630,8 @@ const CaixaVendedorView: React.FC<CaixaVendedorViewProps> = ({ user, showToast }
                 <span className="text-[9px] font-black text-violet-500 uppercase"><i className="fa-solid fa-mobile-screen mr-1"></i>Pix</span>
                 <b className="text-sm font-black text-violet-600 tabular-nums">{fmt(totais.pix)}</b>
               </div>
-              {Number(totais.prazo || 0) > 0 && (
-                <div className="flex justify-between py-1">
-                  <span className="text-[9px] font-black text-amber-600 uppercase"><i className="fa-solid fa-barcode mr-1"></i>A prazo liquidado</span>
-                  <b className="text-sm font-black text-amber-700 tabular-nums">{fmt(totais.prazo)}</b>
-                </div>
-              )}
               <div className="flex justify-between pt-2 mt-2 border-t border-gray-200">
-                <span className="text-[9px] font-black text-gray-700 uppercase">Total do fechamento</span>
+                <span className="text-[9px] font-black text-gray-700 uppercase">Total a entregar</span>
                 <b className="text-base font-black text-gray-900 tabular-nums">{fmt(totais.total)}</b>
               </div>
             </div>

@@ -3,6 +3,9 @@ import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/s
 import { sessionFromRequest } from '@/lib/session';
 import { comissaoPvDeItens } from '@/lib/comissaoPv';
 import { hasModoVendaColumn, hasSalesBoletosTable } from '@/lib/serverSchema';
+// BLOCO 276 (regra do dono): a reserva da pré-venda fica no kardex (origem
+// PRE_VENDA) — a baixa acontece NO ATO da finalização e é rastreada.
+import { kardexLog } from '@/lib/kardexLog';
 
 /**
  * POST /api/pre-venda/venda
@@ -400,11 +403,17 @@ export async function POST(req: NextRequest) {
               .eq('id', pid)
               .eq('estoque_principal', atual)
               .select('id');
-            if (ganhou && (ganhou as unknown[]).length > 0) return;
+            if (ganhou && (ganhou as unknown[]).length > 0) {
+              // BLOCO 276: reserva (baixa do casa) registrada no kardex no ato
+              await kardexLog(supabase, [{ produtoId: pid, tipo: 'SAIDA', origem: 'PRE_VENDA', quantidade: qtd, referencia: `venda ${String(sale.id).slice(0, 8)}` }]);
+              return;
+            }
             const { data: re } = await supabase.from('products').select('estoque_principal').eq('id', pid).maybeSingle();
             atual = Number((re as Record<string, unknown> | null)?.estoque_principal) || 0;
           }
           await supabase.from('products').update({ estoque_principal: Math.round((atual - qtd) * 10000) / 10000 }).eq('id', pid);
+          // BLOCO 276: reserva best-effort (concorrência) também fica no kardex
+          await kardexLog(supabase, [{ produtoId: pid, tipo: 'SAIDA', origem: 'PRE_VENDA', quantidade: qtd, referencia: `venda ${String(sale.id).slice(0, 8)} (concorrência)` }]);
           console.warn('[api/pre-venda/venda] reserva por CAS falhou 3x (concorrencia) — gravada best-effort:', pid);
         }));
       } else {

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest } from '@/lib/session';
+// BLOCO 276 (regra do dono): aceite da carga também registra no kardex —
+// casa sai no abastecimento e volta na devolução da sobra, sempre com rastro.
+import { kardexLog } from '@/lib/kardexLog';
 
 /**
  * POST /api/cargas/aceitar  { pendenciaId }
@@ -121,6 +124,17 @@ export async function POST(req: NextRequest) {
       const { error: e2 } = await supabase.from('products').update({ [colCasa]: novo }).eq('id', d.produtoId);
       if (e2) throw e2;
     }
+    // BLOCO 276: kardex do aceite — delta>0 casa abastece a van (SAIDA);
+    // delta<0 sobra da van devolve para a casa (ENTRADA).
+    await kardexLog(supabase, deltas
+      .filter(d => d.delta !== 0)
+      .map(d => ({
+        produtoId: d.produtoId,
+        tipo: d.delta > 0 ? 'SAIDA' : 'ENTRADA',
+        origem: 'CARGA',
+        quantidade: Math.abs(d.delta),
+        referencia: `van ${String(pendente.vendedor_id).slice(0, 8)} (aceite)`,
+      })));
 
     const { error: delErr } = await supabase.from('cargas').delete().eq('vendedor_id', pendente.vendedor_id);
     if (delErr) throw delErr;

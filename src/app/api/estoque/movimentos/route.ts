@@ -58,7 +58,9 @@ export async function GET(req: NextRequest) {
     .order('criado_em', { ascending: false })
     .limit(limit);
   if (['ENTRADA', 'SAIDA', 'AJUSTE', 'ESTORNO'].includes(tipo)) q = q.eq('tipo', tipo);
-  if (['VENDA', 'MANUAL', 'XML', 'CARGA'].includes(origem)) q = q.eq('origem', origem);
+  // BLOCO 276: origens novas do fluxo de estoque (carga/van, pré-venda,
+  // não entregue, nota cancelada, edição de pedido) entraram no filtro.
+  if (['VENDA', 'MANUAL', 'XML', 'CARGA', 'PRE_VENDA', 'NAO_ENTREGUE', 'NOTA_CANCELADA', 'PEDIDO_EDITADO'].includes(origem)) q = q.eq('origem', origem);
 
   const { data, error } = await q;
   if (error) return BAD(500, `Falha ao ler movimentacoes: ${error.message}`);

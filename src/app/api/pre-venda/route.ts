@@ -28,6 +28,9 @@ import { FISCAL_OBRIGATORIO, cargaBloqueadaPorNota } from '@/lib/regras-fiscais'
 // do Inter NA HORA também (cancelarBoletosAntesExclusao) — boleto único +
 // parcelas do boleto duplo; recusa vira ORFÃ vigiada pelo sync (Bloco 226).
 import { cancelarNotaAntesExclusao, cancelarBoletosAntesExclusao } from '@/lib/cascataCancelamento';
+// BLOCO 276 (regra do dono): kardex universal — todo movimento de estoque
+// fica registrado com origem (nada mais "aparece do nada" no estoque).
+import { kardexLog } from '@/lib/kardexLog';
 
 /**
  * PRÉ-VENDA / ROTAS DE ENTREGA (estilo Shopee)
@@ -1794,8 +1797,15 @@ export async function POST(req: NextRequest) {
       // BLOCO 88: com reserva ativa, desmarca o guard ANTES de apagar os itens
       // (o trigger de estorno legado devolveria na coluna errada) — o ajuste
       // do estoque é feito AQUI por delta, no Estoque Total.
+      // BLOCO 276: a desmarcação é CHECADA — se falhar (rede), a edição ABORTA:
+      // apagar itens com guard ativo faria o trigger devolver estoque em cima
+      // do delta manual (dupla devolução — estoque inventado).
       if (wasReserved) {
-        await supabase.from('sales').update({ estoque_baixado: false }).eq('id', saleId);
+        const { error: offErr } = await supabase.from('sales').update({ estoque_baixado: false }).eq('id', saleId);
+        if (offErr) {
+          console.error('[pre-venda] EDITAR_PEDIDO desmarcação do guard falhou (edição abortada):', offErr.message);
+          return NextResponse.json({ ok: false, error: 'Falha de conexão ao ajustar a reserva do pedido. Tente novamente.' }, { status: 500 });
+        }
       }
       const { data: antigos } = await supabase.from('sale_items').select('produto_id, product_id, quantidade, preco_venda').eq('sale_id', saleId);
       const { error: delErr } = await supabase.from('sale_items').delete().eq('sale_id', saleId);
@@ -1837,6 +1847,15 @@ export async function POST(req: NextRequest) {
                 estoque_principal: (Number(p.estoque_principal) || 0) - (delta.get(String(p.id)) || 0),
               }).eq('id', p.id)
             ));
+            // BLOCO 276: o delta da edição fica no kardex — delta>0 reservou MAIS
+            // (saída do casa); delta<0 devolveu reserva (entrada no casa).
+            await kardexLog(supabase, [...delta.entries()].filter(([, d]) => d !== 0).map(([pid, d]) => ({
+              produtoId: pid,
+              tipo: d > 0 ? 'SAIDA' : 'ENTRADA',
+              origem: 'PEDIDO_EDITADO',
+              quantidade: Math.abs(d),
+              referencia: `venda ${String(saleId).slice(0, 8)}`,
+            })));
           }
         } catch (eDelta) {
           console.warn('[pre-venda] EDITAR_PEDIDO delta da reserva falhou:', (eDelta as any)?.message);
@@ -2014,31 +2033,52 @@ export async function POST(req: NextRequest) {
       } catch (eBEx) {
         avisoBoletosEx = `Atenção: falhou o cancelamento automático dos boletos do Inter (${String((eBEx as Error).message).slice(0, 100)}) — confira no Portal Fiscal > Ações > Boleto.`;
       }
-      // BLOCO 88: pedido RESERVADO (estoque baixa no registro agora) — devolve
-      // a quantidade ao Estoque Total antes de apagar. Desmarca o guard ANTES
-      // para o trigger de estorno legado nunca devolver na coluna errada.
+      // BLOCO 88 + BLOCO 276: pedido RESERVADO (estoque baixa no registro agora)
+      // — devolve a quantidade ao Estoque Total antes de apagar, UMA ÚNICA VEZ
+      // (guard estoque_baixado), com registro no kardex (origem ESTORNO).
+      // O RPC devolver_estoque_venda (SQL 276) faz isso atomicamente; sem o SQL
+      // rodado, a devolução manual abaixo mantém o comportamento atual.
+      let devolveuRpc = false;
       try {
-        const { data: ebRow } = await supabase.from('sales').select('estoque_baixado').eq('id', saleId).maybeSingle();
-        if ((ebRow as any)?.estoque_baixado === true) {
-          await supabase.from('sales').update({ estoque_baixado: false }).eq('id', saleId);
-          const { data: itensRes } = await supabase.from('sale_items').select('produto_id, quantidade').eq('sale_id', saleId);
-          const devolve = new Map<string, number>();
-          for (const it of (itensRes || []) as any[]) {
-            const pid = String(it.produto_id);
-            devolve.set(pid, (devolve.get(pid) || 0) + (Number(it.quantidade) || 0));
+        const rDev275 = await supabase.rpc('devolver_estoque_venda', { p_sale_id: saleId, p_origem: 'ESTORNO' });
+        const jDev275 = (rDev275.data || {}) as { ok?: boolean; devolvido?: boolean };
+        devolveuRpc = !rDev275.error && jDev275.ok === true;
+        if (rDev275.error) console.warn('[pre-venda] EXCLUIR_VENDA RPC devolver (SQL 276?) falhou:', rDev275.error.message);
+      } catch (eRpc) {
+        console.warn('[pre-venda] EXCLUIR_VENDA RPC devolver indisponível:', (eRpc as Error).message);
+      }
+      if (!devolveuRpc) {
+        try {
+          const { data: ebRow } = await supabase.from('sales').select('estoque_baixado').eq('id', saleId).maybeSingle();
+          if ((ebRow as any)?.estoque_baixado === true) {
+            await supabase.from('sales').update({ estoque_baixado: false }).eq('id', saleId);
+            const { data: itensRes } = await supabase.from('sale_items').select('produto_id, quantidade').eq('sale_id', saleId);
+            const devolve = new Map<string, number>();
+            for (const it of (itensRes || []) as any[]) {
+              const pid = String(it.produto_id);
+              devolve.set(pid, (devolve.get(pid) || 0) + (Number(it.quantidade) || 0));
+            }
+            const idsDev = [...devolve.keys()];
+            if (idsDev.length > 0) {
+              const { data: prodsDev } = await supabase.from('products').select('id, estoque_principal').in('id', idsDev);
+              await Promise.all(((prodsDev || []) as any[]).map(p =>
+                supabase.from('products').update({
+                  estoque_principal: (Number(p.estoque_principal) || 0) + (devolve.get(String(p.id)) || 0),
+                }).eq('id', p.id)
+              ));
+              // BLOCO 276: devolução da exclusão fica no kardex
+              await kardexLog(supabase, [...devolve.entries()].map(([pid, qtd]) => ({
+                produtoId: pid,
+                tipo: 'ENTRADA',
+                origem: 'ESTORNO',
+                quantidade: qtd,
+                referencia: `venda ${String(saleId).slice(0, 8)}`,
+              })));
+            }
           }
-          const idsDev = [...devolve.keys()];
-          if (idsDev.length > 0) {
-            const { data: prodsDev } = await supabase.from('products').select('id, estoque_principal').in('id', idsDev);
-            await Promise.all(((prodsDev || []) as any[]).map(p =>
-              supabase.from('products').update({
-                estoque_principal: (Number(p.estoque_principal) || 0) + (devolve.get(String(p.id)) || 0),
-              }).eq('id', p.id)
-            ));
-          }
+        } catch (eDev) {
+          console.warn('[pre-venda] EXCLUIR_VENDA devolucao da reserva falhou:', (eDev as any)?.message);
         }
-      } catch (eDev) {
-        console.warn('[pre-venda] EXCLUIR_VENDA devolucao da reserva falhou:', (eDev as any)?.message);
       }
       // limpa o rastro na ordem certa (eventos -> itens -> venda)
       await supabase.from('entrega_eventos').delete().eq('sale_id', saleId);
@@ -2376,6 +2416,21 @@ export async function POST(req: NextRequest) {
       await logEventoSeguro(supabase, rotaIdRef, saleId, userId, 'FALHOU', motivo, lat, lng);
       if (rotaIdRef) await checarConclusao(supabase, rotaIdRef);
 
+      // -----------------------------------------------------------------
+      // BLOCO 276 (regra do dono): pedido NAO ENTREGUE devolve a reserva ao
+      // ESTOQUE CASA (uma única vez — guard estoque_baixado) e registra no
+      // kardex com origem NAO_ENTREGUE. O pedido REABERTO re-reserva no ato
+      // (reservar_estoque_venda) e a entrega baixa como sempre fez.
+      // -----------------------------------------------------------------
+      try {
+        const rDev = await supabase.rpc('devolver_estoque_venda', { p_sale_id: saleId, p_origem: 'NAO_ENTREGUE' });
+        const jDev = (rDev.data || {}) as { ok?: boolean; devolvido?: boolean };
+        if (rDev.error) console.warn('[pre-venda] FALHOU devolver estoque (SQL 276?) falhou:', rDev.error.message);
+        else if (jDev.devolvido) console.log('[pre-venda] FALHOU: reserva devolvida ao estoque casa');
+      } catch (eDev) {
+        console.warn('[pre-venda] FALHOU devolver estoque indisponível:', (eDev as Error).message);
+      }
+
       // BLOCO 14: avisa o VENDEDOR que a entrega falhou (interruptor)
       try {
         const melhorias = await getMelhorias(supabase);
@@ -2397,6 +2452,22 @@ export async function POST(req: NextRequest) {
       const { error: upErr } = await supabase.from('sales').update({ entrega_status: 'PENDENTE' }).eq('id', saleId);
       if (upErr) throw upErr;
       await logEventoSeguro(supabase, rotaIdRef, saleId, userId, 'REABERTO', 'Pedido voltou para a fila', lat, lng);
+
+      // -----------------------------------------------------------------
+      // BLOCO 276 (regra do dono): o pedido reaberto RE-RESERVA o estoque no
+      // CASA no ato (mesma regra da finalização da pré-venda) + kardex. Sem
+      // isso, um pedido FALHOU (reserva devolvida) voltava para a fila com o
+      // estoque disponível — outro vendedor vendia o mesmo produto.
+      // -----------------------------------------------------------------
+      try {
+        const rRes = await supabase.rpc('reservar_estoque_venda', { p_sale_id: saleId });
+        const jRes = (rRes.data || {}) as { ok?: boolean; reservado?: boolean };
+        if (rRes.error) console.warn('[pre-venda] REABRIR re-reserva (SQL 276?) falhou:', rRes.error.message);
+        else if (jRes.reservado) console.log('[pre-venda] REABRIR: estoque re-reservado no casa');
+      } catch (eRes) {
+        console.warn('[pre-venda] REABRIR re-reserva indisponível:', (eRes as Error).message);
+      }
+
       return NextResponse.json({ ok: true });
     }
 

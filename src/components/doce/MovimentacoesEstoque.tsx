@@ -39,6 +39,13 @@ const ORIGEM_ICON: Record<string, string> = {
   VENDA: 'fa-cart-shopping',
   MANUAL: 'fa-hand',
   XML: 'fa-file-invoice',
+  // BLOCO 276: origens do fluxo de estoque (casa/van/pré-venda)
+  CARGA: 'fa-truck-ramp-box',
+  PRE_VENDA: 'fa-clock',
+  NAO_ENTREGUE: 'fa-rotate-left',
+  NOTA_CANCELADA: 'fa-file-circle-xmark',
+  PEDIDO_EDITADO: 'fa-pen-to-square',
+  ESTORNO: 'fa-rotate-left',
 };
 
 const FILTROS_TIPO = [
@@ -54,6 +61,13 @@ const FILTROS_ORIGEM = [
   { v: 'VENDA', l: 'Venda', i: ORIGEM_ICON.VENDA },
   { v: 'MANUAL', l: 'Manual', i: ORIGEM_ICON.MANUAL },
   { v: 'XML', l: 'XML', i: ORIGEM_ICON.XML },
+  // BLOCO 276: rastro do fluxo casa/van/pré-venda
+  { v: 'CARGA', l: 'Carga van', i: ORIGEM_ICON.CARGA },
+  { v: 'PRE_VENDA', l: 'Pré-venda', i: ORIGEM_ICON.PRE_VENDA },
+  { v: 'NAO_ENTREGUE', l: 'Não entregue', i: ORIGEM_ICON.NAO_ENTREGUE },
+  { v: 'NOTA_CANCELADA', l: 'Nota cancelada', i: ORIGEM_ICON.NOTA_CANCELADA },
+  { v: 'PEDIDO_EDITADO', l: 'Pedido editado', i: ORIGEM_ICON.PEDIDO_EDITADO },
+  { v: 'ESTORNO', l: 'Estorno', i: ORIGEM_ICON.ESTORNO },
 ];
 
 const fmtDataHora = (iso: string) => {

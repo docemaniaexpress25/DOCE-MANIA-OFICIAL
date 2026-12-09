@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sessionFromRequest } from '@/lib/session';
+// BLOCO 276 (regra do dono): todo movimento de carga fica no kardex — a casa
+// SAI quando a van carrega e VOLTA quando a carga diminui, com rastro.
+import { kardexLog } from '@/lib/kardexLog';
 
 /**
  * BLOCO 217 — POST /api/cargas (unifica o fluxo do Bloco 29 sem MODO)
@@ -114,6 +117,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Move casa (Estoque Total) — update direto server-side (1 admin, janela de corrida irrelevante)
+    // BLOCO 276: delta>0 = a casa ABASTECE a van (SAIDA); delta<0 = sobra da van
+    // devolve para a casa (ENTRADA). Tudo registrado no kardex origem CARGA.
     for (const d of deltas) {
       if (d.delta === 0) continue;
       const p = prodMap.get(d.produtoId);
@@ -121,6 +126,15 @@ export async function POST(req: NextRequest) {
       const { error: e2 } = await supabase.from('products').update({ [colCasa]: novo }).eq('id', d.produtoId);
       if (e2) throw e2;
     }
+    await kardexLog(supabase, deltas
+      .filter(d => d.delta !== 0)
+      .map(d => ({
+        produtoId: d.produtoId,
+        tipo: d.delta > 0 ? 'SAIDA' : 'ENTRADA',
+        origem: 'CARGA',
+        quantidade: Math.abs(d.delta),
+        referencia: `van ${String(vendedorId).slice(0, 8)}`,
+      })));
 
     // Substitui a carga da van pelo estado desejado
     const { error: delErr } = await supabase.from('cargas').delete().eq('vendedor_id', vendedorId);

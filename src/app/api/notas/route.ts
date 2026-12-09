@@ -326,6 +326,28 @@ export async function POST(req: NextRequest) {
           cascade.push(`Arquivamento da nota cancelada falhou (${(eA as Error).message}) — reimporte depois em Ações > Importar`);
         }
       }
+
+      // ----- 2) BLOCO 276 (regra do dono): NOTA CANCELADA DEVOLVE O ESTOQUE -----
+      // "somente volta ao estoque casa pedido nao entregue ou nota cancelada".
+      // O RPC devolver_estoque_venda devolve ao ESTOQUE CASA UMA ÚNICA VEZ
+      // (guard sales.estoque_baixado — sem dupla devolução na exclusão depois)
+      // e registra a ENTRADA no kardex com origem NOTA_CANCELADA.
+      // Best-effort: falha NUNCA desfaz o cancelamento na SEFAZ.
+      try {
+        const rDevNc = await db.rpc('devolver_estoque_venda', { p_sale_id: saleId, p_origem: 'NOTA_CANCELADA' });
+        const jDevNc = (rDevNc.data || {}) as { ok?: boolean; devolvido?: boolean; motivo?: string };
+        if (rDevNc.error) {
+          cascade.push('Devolução do estoque NÃO rodou (SQL do Bloco 276 pendente no Supabase).');
+        } else if (jDevNc.devolvido) {
+          cascade.push('Estoque devolvido ao ESTOQUE CASA (kardex: NOTA_CANCELADA)');
+        } else if (jDevNc.motivo === 'clone nao baixa estoque') {
+          // clone do portal nunca baixou estoque — sem devolução mesmo
+        } else {
+          cascade.push('Estoque já estava devolvido/sem baixa — nada a devolver.');
+        }
+      } catch (eDevNc) {
+        cascade.push(`Devolução do estoque falhou (${(eDevNc as Error).message}) — confira o estoque casa.`);
+      }
     }
 
     // BLOCO 116 (doc reference/cancelar_nfce.md): NFC-e so pode ser

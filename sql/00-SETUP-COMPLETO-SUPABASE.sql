@@ -964,14 +964,16 @@ end;
 $$ language plpgsql;
 
 -- ---------------------------------------------------------------------------
--- 4.9 processar_venda_v2 [INFERIDO DO CÓDIGO]
+-- 4.9 processar_venda_v2 [INFERIDO DO CÓDIGO — v4 do BLOCO 276]
 --     Chamada (src/services/saleService.ts):
 --       rpc('processar_venda_v2', { p_vendedor_id, p_client_id, p_valor_total,
 --             p_valor_pago, p_metodo_pagamento, p_detalhe_pagamento,
 --             p_status_pagamento, p_data_venda, p_data_vencimento,
 --             p_itens: [{produtoid, quantidade, precovenda}] })
 --     Grava a venda + itens e baixa o estoque DA VAN do vendedor
---     (tabela cargas). Custa triggers cuidam do resto (custo, kardex).
+--     (tabela cargas). BLOCO 276: marca estoque_baixado=true SOMENTE quando
+--     a baixa na van aconteceu de verdade (carga existia) — sem carga, excluir/
+--     cancelar depois NÃO inventa estoque na van. Custa triggers cuidam do resto.
 -- ---------------------------------------------------------------------------
 create or replace function public.processar_venda_v2(
   p_vendedor_id       uuid,
@@ -993,6 +995,7 @@ as $$
 declare
   v_sale_id uuid;
   v_item    jsonb;
+  v_baixou  boolean := false;
 begin
   insert into public.sales
     (vendedor_id, client_id, valor_total, valor_pago, metodo_pagamento,
@@ -1016,21 +1019,31 @@ begin
     );
 
     -- baixa o estoque da VAN do vendedor (tabela cargas); se não houver
-    -- linha de carga, segue (best-effort — igual comportamento observado)
+    -- linha de carga, segue (best-effort — igual comportamento observado).
+    -- BLOCO 276: quando a baixa aconteceu (FOUND), a venda marca o guard.
     update public.cargas c
        set quantidade = greatest(0, c.quantidade - coalesce(nullif(v_item->>'quantidade','')::numeric, 0))
      where c.vendedor_id = p_vendedor_id
        and c.produto_id  = nullif(v_item->>'produtoid', '')::uuid;
+    if found then
+      v_baixou := true;
+    end if;
   end loop;
+
+  if v_baixou then
+    update public.sales set estoque_baixado = true where id = v_sale_id;
+  end if;
 
   return v_sale_id;
 end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 4.10 excluir_venda_estornar_estoque [INFERIDO DO CÓDIGO]
---      Devolve itens ao estoque da VAN, apaga comissões, itens e a venda.
---      Os triggers trg_pre_venda_estorna_* cuidam do estoque de casa (PV).
+-- 4.10 excluir_venda_estornar_estoque [v2 do BLOCO 276]
+--      Devolve itens ao estoque da VAN SOMENTE para pronta entrega que baixou
+--      a van de verdade (guard estoque_baixado=true) — pré-venda NUNCA devolve
+--      van (ela reserva na CASA; os triggers trg_pre_venda_estorna_* cuidam do
+--      casa) e clone do portal nunca baixou. Apaga comissões, itens e a venda.
 -- ---------------------------------------------------------------------------
 create or replace function public.excluir_venda_estornar_estoque(p_sale_id uuid)
 returns void
@@ -1039,17 +1052,28 @@ security definer
 set search_path = public
 as $$
 declare
-  v_itens record;
+  v_itens   record;
+  v_tipo    text;
+  v_baixado boolean;
+  v_detalhe text;
 begin
-  -- 1) devolve o estoque da van (venda pronta entrega)
-  for v_itens in
-    select produto_id, quantidade from public.sale_items where sale_id = p_sale_id
-  loop
-    update public.cargas c
-       set quantidade = c.quantidade + v_itens.quantidade
-     where c.produto_id = v_itens.produto_id
-       and c.vendedor_id = (select vendedor_id from public.sales where id = p_sale_id);
-  end loop;
+  select tipo_venda, estoque_baixado, coalesce(detalhe_pagamento, '')
+    into v_tipo, v_baixado, v_detalhe
+    from public.sales where id = p_sale_id;
+
+  -- 1) devolve o estoque da van somente quando a baixa na van aconteceu
+  if v_tipo is distinct from 'PRE_VENDA'
+     and v_baixado is true
+     and v_detalhe not ilike 'CLONE DO PEDIDO%' then
+    for v_itens in
+      select produto_id, quantidade from public.sale_items where sale_id = p_sale_id
+    loop
+      update public.cargas c
+         set quantidade = c.quantidade + v_itens.quantidade
+       where c.produto_id = v_itens.produto_id
+         and c.vendedor_id = (select vendedor_id from public.sales where id = p_sale_id);
+    end loop;
+  end if;
 
   -- 2) apaga rastros (entrega_eventos cai por cascade na venda)
   delete from public.commissions where sale_id = p_sale_id;
@@ -1058,6 +1082,117 @@ begin
   -- 3) itens (trigger do kardex grava ESTORNO) e a venda
   delete from public.sale_items where sale_id = p_sale_id;
   delete from public.sales where id = p_sale_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4.10b devolver_estoque_venda [BLOCO 276 — regra do dono]
+--      Devolve o estoque da venda ao CASA UMA ÚNICA VEZ (guard estoque_baixado)
+--      com registro no KARDEX (origem NAO_ENTREGUE | NOTA_CANCELADA | ESTORNO).
+--      Chamado por: FALHOU (fila de entrega), CANCELAR nota (/api/notas) e
+--      EXCLUIR_VENDA (fila). Clone do portal nunca devolve (não baixou).
+-- ---------------------------------------------------------------------------
+create or replace function public.devolver_estoque_venda(
+  p_sale_id uuid,
+  p_origem  text default 'NAO_ENTREGUE'
+)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_baixado boolean;
+  v_detalhe text;
+begin
+  select estoque_baixado, coalesce(detalhe_pagamento, '')
+    into v_baixado, v_detalhe
+    from public.sales where id = p_sale_id;
+
+  if not found then
+    return json_build_object('ok', false, 'erro', 'Venda nao encontrada.');
+  end if;
+
+  if v_detalhe ilike 'CLONE DO PEDIDO%' then
+    return json_build_object('ok', true, 'devolvido', false, 'motivo', 'clone nao baixa estoque');
+  end if;
+
+  if v_baixado is not true then
+    return json_build_object('ok', true, 'devolvido', false, 'motivo', 'estoque ja devolvido ou nao baixado');
+  end if;
+
+  update public.sales set estoque_baixado = false where id = p_sale_id;
+
+  update public.products p
+     set estoque_principal = coalesce(p.estoque_principal, 0) + i.quantidade
+    from public.sale_items i
+   where i.sale_id = p_sale_id
+     and i.produto_id = p.id;
+
+  begin
+    insert into public.estoque_movimentos (produto_id, tipo, origem, referencia, quantidade)
+    select produto_id, 'ENTRADA', upper(coalesce(p_origem, 'NAO_ENTREGUE')), p_sale_id::text, sum(quantidade)
+      from public.sale_items where sale_id = p_sale_id
+     group by produto_id;
+  exception when others then
+    null;
+  end;
+
+  return json_build_object('ok', true, 'devolvido', true);
+exception when others then
+  return json_build_object('ok', false, 'erro', sqlerrm);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4.10c reservar_estoque_venda [BLOCO 276]
+--      REABRIR pedido não entregue: re-reserva no CASA no ato + kardex.
+-- ---------------------------------------------------------------------------
+create or replace function public.reservar_estoque_venda(p_sale_id uuid)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_baixado boolean;
+  v_tipo    text;
+begin
+  select estoque_baixado, tipo_venda into v_baixado, v_tipo
+    from public.sales where id = p_sale_id;
+
+  if not found then
+    return json_build_object('ok', false, 'erro', 'Venda nao encontrada.');
+  end if;
+
+  if v_tipo is distinct from 'PRE_VENDA' then
+    return json_build_object('ok', true, 'reservado', false, 'motivo', 'nao e pre-venda');
+  end if;
+
+  if v_baixado is true then
+    return json_build_object('ok', true, 'reservado', false, 'motivo', 'reserva ja ativa');
+  end if;
+
+  update public.sales set estoque_baixado = true where id = p_sale_id;
+
+  update public.products p
+     set estoque_principal = coalesce(p.estoque_principal, 0) - i.quantidade
+    from public.sale_items i
+   where i.sale_id = p_sale_id
+     and i.produto_id = p.id;
+
+  begin
+    insert into public.estoque_movimentos (produto_id, tipo, origem, referencia, quantidade)
+    select produto_id, 'SAIDA', 'PRE_VENDA', p_sale_id::text, sum(quantidade)
+      from public.sale_items where sale_id = p_sale_id
+     group by produto_id;
+  exception when others then
+    null;
+  end;
+
+  return json_build_object('ok', true, 'reservado', true);
+exception when others then
+  return json_build_object('ok', false, 'erro', sqlerrm);
 end;
 $$;
 

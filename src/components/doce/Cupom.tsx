@@ -223,15 +223,18 @@ const Cupom: React.FC<CupomProps> = ({ sale, client, products, onClose, onBack, 
     setModal({ title: tipo === 'error' ? 'Atenção' : 'Pronto!', message: msg, icon: tipo === 'error' ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-circle-check', type: 'alert', onConfirm: () => setModal(null) });
   };
 
-  // ----- BLOCO 279: card OBSERVAÇÃO DESTA VENDA -----
+  // ----- BLOCO 279: card OBSERVAÇÃO DESTA VENDA (enrolável, igual a MAIS OPÇÕES) -----
   // Aparece em TODA venda salva (id real) — independe de allowNota, pois é
-  // recado do dono sobre a venda, não documento fiscal.
+  // recado do dono sobre a venda, não documento fiscal. FECHADO por padrão
+  // (pedaço mínimo no card): o cabeçalho mostra a PRÉVIA do texto salvo;
+  // tocar abre o campo de escrita + botão salvar. Salvar FECHA de novo.
   const obsHabilitada = !!saleLocal.id && saleLocal.id !== 'preview';
+  const [obsAberta, setObsAberta] = useState(false);
   const [obsStr, setObsStr] = useState<string>(() => sale.observacoes || '');
   const [obsSaving, setObsSaving] = useState(false);
   const [obsSalva, setObsSalva] = useState(false);
-  // trocou de venda = recarrega a observação gravada e apaga o selo "salva"
-  useEffect(() => { setObsStr(sale.observacoes || ''); setObsSalva(false); }, [sale.id, sale.observacoes]);
+  // trocou de venda = recarrega a observação gravada, apaga o selo "salva" e fecha
+  useEffect(() => { setObsStr(sale.observacoes || ''); setObsSalva(false); setObsAberta(false); }, [sale.id, sale.observacoes]);
 
   const salvarObservacao = async () => {
     if (obsSaving) return;
@@ -245,6 +248,7 @@ const Cupom: React.FC<CupomProps> = ({ sale, client, products, onClose, onBack, 
     if (ok) {
       setSaleLocal((s) => ({ ...s, observacoes: txt }));
       setObsSalva(true);
+      setObsAberta(false);
       avisar(txt ? 'Observação salva na venda ✓' : 'Observação apagada ✓', 'success');
     } else {
       avisar('Não gravou — rode o SQL do BLOCO 279 no Supabase (Observações da venda) e tente de novo.');
@@ -573,31 +577,43 @@ Total: R$ ${(sale.valorTotal || 0).toFixed(2)}`, icon:'fa-solid fa-print', onCon
           {/* ============================================================
               BLOCO 279 (regra do dono): card OBSERVAÇÃO DESTA VENDA — ocupa
               o lugar da caixa "Atualizar WhatsApp / Localização" (BLOCO 72,
-              REMOVIDA). Texto livre sobre a venda que fica SALVO NO BANCO
-              (sales.observacoes — SQL do bloco 279): abre a venda de novo
-              (histórico, fila, cliente) e o texto continua lá.
+              REMOVIDA). ENROLÁVEL igual ao "MAIS OPÇÕES" (dono: caixa menor,
+              esconder/mostrar, ocupando menos espaço no card): fechado fica
+              SÓ a linha do título (com PRÉVIA do texto salvo); tocar abre o
+              campo + SALVAR OBSERVAÇÃO, e salvar fecha de novo. O texto fica
+              SALVO NO BANCO (sales.observacoes — SQL do bloco 279).
               ============================================================ */}
           {obsHabilitada && (
-            <div className="rounded-2xl border border-gray-200 bg-white p-3 space-y-2">
-              <div className="flex items-center gap-2">
+            <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+              <button onClick={() => setObsAberta(!obsAberta)} className="w-full flex items-center gap-2 p-3 text-left" aria-expanded={obsAberta}>
                 <i className="fa-solid fa-comment-dots text-amber-500 text-xs"></i>
-                <span className="text-[9px] font-black uppercase text-gray-500 flex-1">Observação desta venda</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[9px] font-black uppercase text-gray-500">Observação desta venda</span>
+                  {!obsAberta && !!obsStr.trim() && (
+                    <span className="block text-[8px] font-semibold text-gray-400 leading-snug truncate">{obsStr.trim()}</span>
+                  )}
+                </span>
                 {obsSalva && (
-                  <span className="text-[8px] font-black text-emerald-600 uppercase"><i className="fa-solid fa-circle-check mr-0.5"></i>salva</span>
+                  <span className="text-[8px] font-black text-emerald-600 uppercase flex-shrink-0"><i className="fa-solid fa-circle-check mr-0.5"></i>salva</span>
                 )}
-              </div>
-              <textarea
-                value={obsStr}
-                onChange={(e) => { setObsStr(e.target.value); setObsSalva(false); }}
-                placeholder="Escreva algo sobre essa venda (fica salvo neste card)..."
-                rows={3}
-                maxLength={4000}
-                aria-label="Observação da venda"
-                className="w-full px-3 py-2.5 bg-gray-50 rounded-xl text-[11px] font-semibold leading-snug outline-none border-2 border-transparent focus:border-amber-200 resize-none min-h-[64px]"
-              />
-              <button onClick={salvarObservacao} disabled={obsSaving} className="w-full bg-amber-500 text-white font-black py-2.5 rounded-xl text-[9px] uppercase tracking-widest active:scale-95 disabled:opacity-60 flex items-center justify-center gap-1.5">
-                <i className={`fa-solid ${obsSaving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'}`}></i>{obsSaving ? 'Gravando...' : 'Salvar observação'}
+                <i className={`fa-solid fa-chevron-${obsAberta ? 'up' : 'down'} text-[9px] text-gray-300`}></i>
               </button>
+              {obsAberta && (
+                <div className="px-3 pb-3 space-y-2">
+                  <textarea
+                    value={obsStr}
+                    onChange={(e) => { setObsStr(e.target.value); setObsSalva(false); }}
+                    placeholder="Escreva algo sobre essa venda (fica salvo neste card)..."
+                    rows={3}
+                    maxLength={4000}
+                    aria-label="Observação da venda"
+                    className="w-full px-3 py-2.5 bg-gray-50 rounded-xl text-[11px] font-semibold leading-snug outline-none border-2 border-transparent focus:border-amber-200 resize-none min-h-[64px]"
+                  />
+                  <button onClick={salvarObservacao} disabled={obsSaving} className="w-full bg-amber-500 text-white font-black py-2.5 rounded-xl text-[9px] uppercase tracking-widest active:scale-95 disabled:opacity-60 flex items-center justify-center gap-1.5">
+                    <i className={`fa-solid ${obsSaving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'}`}></i>{obsSaving ? 'Gravando...' : 'Salvar observação'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

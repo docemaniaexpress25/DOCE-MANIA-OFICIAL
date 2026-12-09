@@ -385,6 +385,60 @@ const App: React.FC = () => {
     } catch { /* silencioso — a proxima sincronizacao tenta de novo */ }
   }, []);
 
+  // -----------------------------------------------------------------------
+  // BLOCO 275 — ESTOQUE FRESCO SEMPRE (regra do dono: "a quantidade que o
+  // vendedor vende na pre-venda TEM que sair do estoque NA HORA que ele
+  // finaliza o pedido — nao pode continuar constando no estoque").
+  //
+  // A baixa NO SERVIDOR ja roda no registro (BLOCO 88: reserva na finalizacao
+  // + estoque_baixado=true; a entrega so faz NO-OP). O que estava ERRADO era
+  // a TELA: products so chegava no aparelho via (1) realtime de INSERT em
+  // sales — mas a reserva e um UPDATE em products que roda DEPOIS do INSERT,
+  // entao o refetch com debounce 2s podia pegr o saldo ANTES da reserva — e
+  // (2) focus. Se o websocket caiu (rede movel), o saldo velho FICAVA
+  // constando pra sempre.
+  //
+  // Agora o aparelho tem 3 fontes de estoque fresco:
+  //   a) REALTIME de UPDATE em products — o evento chega DEPOIS da reserva,
+  //      acaba com a corrida do timing;
+  //   b) POLLING de 60s (aba visivel) — mesmo websocket morto, o saldo
+  //      atualiza em ate 1 minuto;
+  //   c) refetch full que ja existia (focus/acoes).
+  //
+  // a) e b) usam consulta MINIMA (id + estoque_principal, ~nada de egress)
+  // e fazem MERGE no estado — sem tocar na ordenacao manual nem nas outras
+  // colunas (precos, imagem, fiscal). EGRESS do plano free protegido.
+  // -----------------------------------------------------------------------
+  const refetchEstoqueLeve = useCallback(async () => {
+    if (roleRef.current === 'ENTREGADOR') return;
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, estoque_principal');
+      if (error) return;
+      if (!data) return;
+      const saldos = new Map<string, number>();
+      for (const p of data as { id: string; estoque_principal: number | null }[]) {
+        saldos.set(String(p.id), Number(p.estoque_principal) || 0);
+      }
+      if (saldos.size === 0) return;
+      // MERGE in-place: preserva ordem manual (productOrder), precos, imagem,
+      // fiscal — so o saldo atualiza. Trocar o objeto todo re-renderizaria
+      // galerias/catalogos de graça.
+      setProducts((prev: Product[]) => {
+        if (!prev || prev.length === 0) return prev; // arranque: carga full que chega
+        let mudou = false;
+        const prox = prev.map((p) => {
+          const novo = saldos.get(String((p as any).id));
+          if (novo === undefined || novo === Number(p.estoquePrincipal)) return p;
+          mudou = true;
+          return { ...p, estoquePrincipal: novo } as Product;
+        });
+        return mudou ? prox : prev; // nada mudou: mesma identidade (sem re-render)
+      });
+    } catch { /* silencioso — o proximo tick tenta de novo */ }
+  }, []);
+
   const fetchCoreData = useCallback(async () => {
     if (roleRef.current === 'ENTREGADOR') return;
     try {
@@ -557,6 +611,18 @@ const App: React.FC = () => {
       clearTimeout(timeoutId);
       timeoutId = setTimeout(run, 2000);
     };
+    // BLOCO 275: UPDATE em products (reserva da pre-venda, baixa da pronta
+    // entrega, carga, entrada de nota) = estoque mudou no servidor. O refetch
+    // LEVE roda com SEU proprio debounce (nao cancela o completo do INSERT em
+    // sales) e chega DEPOIS do update — acabou a corrida do timing.
+    let estoqueTimeoutId: any;
+    const debouncedEstoque = () => {
+      clearTimeout(estoqueTimeoutId);
+      estoqueTimeoutId = setTimeout(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        void refetchEstoqueLeve();
+      }, 1500);
+    };
     const onVisible = () => {
       if (typeof document !== 'undefined' && !document.hidden) {
         if (stale) {
@@ -570,10 +636,16 @@ const App: React.FC = () => {
 
     // E2E local (mock sem websocket): nao assina o canal — evita loop de
     // retry do realtime que re-dispara fetchTransactionalData sem parar.
+    // BLOCO 275: mesmo no mock, o POLLING de estoque fica de pe (sem realtime).
     if (process.env.NEXT_PUBLIC_E2E_MOCK === '1') {
+      const ivEstoque = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        void refetchEstoqueLeve();
+      }, 60_000);
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
       return () => {
         clearTimeout(timeoutId);
+        clearInterval(ivEstoque);
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
       };
     }
@@ -581,15 +653,28 @@ const App: React.FC = () => {
     const channel = supabase
       .channel('sales-insert-changes')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sales' }, debouncedFetch)
+      // BLOCO 275: qualquer UPDATE em products (reserva da pre-venda inclusa)
+      // atualiza o saldo em TODOS os aparelhos abertos.
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'products' }, debouncedEstoque)
       .subscribe();
+    // BLOCO 275: POLLING de estoque a cada 60s — rede movel mata websocket:
+    // sem isso o saldo velho FICAVA constando ate o dono tocar em algo.
+    // Consulta minima (id + estoque_principal) = egress ~zero; aba em
+    // background nao consulta (mesmo escudo do caixa, BLOCO 248).
+    const ivEstoque = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void refetchEstoqueLeve();
+    }, 60_000);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       clearTimeout(timeoutId);
+      clearTimeout(estoqueTimeoutId);
+      clearInterval(ivEstoque);
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(channel);
     };
-  }, [fetchTransactionalData, refetchProducts]);
+  }, [fetchTransactionalData, refetchProducts, refetchEstoqueLeve]);
 
   useEffect(() => { if (process.env.NEXT_PUBLIC_E2E_MOCK === '1') console.log('[TRACE] fetchCoreData:', new Error().stack?.split('\n').slice(1, 5).join(' << ')); fetchCoreData(); }, [fetchCoreData]);
 

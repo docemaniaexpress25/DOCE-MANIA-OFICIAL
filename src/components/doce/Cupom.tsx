@@ -15,8 +15,6 @@ import JanelaFiscal from '@/components/doce/JanelaFiscal';
 // BLOCO 134: venda pode fechar SEM nota — mas o app não deixa esquecer
 // BLOCO 145: os avisos de "NOTA PENDENTE" saíram — as notas de saída que
 // estavam em outros sistemas JÁ FORAM BATIDAS lá (sem aviso vermelho no app).
-// BLOCO 72: grava o contato via API server-side (service_role) — persistência garantida
-import { authHeaders } from '@/services/userService';
 // BLOCO 139: confirmação do RECEBIMENTO REAL na janela de impressão — grava valor_pago/status no banco
 import { saleService } from '@/services/saleService';
 // BLOCO 82: impressão no iPhone — Apple bloqueia Web Bluetooth no Safari/Chrome iOS;
@@ -96,7 +94,8 @@ const Cupom: React.FC<CupomProps> = ({ sale, client, products, onClose, onBack, 
   const [imprAberto, setImprAberto] = useState<boolean>(false);
   // BLOCO 136: selo "impresso ✓" no botão (troca o colapso do BLOCO 109)
   const [cupomImpresso, setCupomImpresso] = useState<boolean>(false);
-  // BLOCO 134: "MAIS OPÇÕES" — WhatsApp/GPS e Estornar saem da cara da tela
+  // BLOCO 134 -> 279: "MAIS OPÇÕES" hoje guarda SÓ o Estornar — a caixa de
+  // WhatsApp/GPS (BLOCO 72) saiu e o lugar virou o card de observação da venda
   const [maisAberto, setMaisAberto] = useState<boolean>(false);
 
   // ============================================================
@@ -207,119 +206,50 @@ const Cupom: React.FC<CupomProps> = ({ sale, client, products, onClose, onBack, 
   }, [isBluetoothAvailable]);
 
   // ============================================================
-  // BLOCO 72: ATUALIZAR WHATSAPP / LOCALIZAÇÃO DO CLIENTE NO CUPOM
-  // Regra nova do dono: a tela de dados NÃO trava mais a venda — e na tela do
-  // cupom (NF-e/NFC-e/cupom) dá pra corrigir o número e o GPS quando precisar.
-  // Gravação GARANTIDA: /api/clientes/contato roda no servidor com service_role
-  // e devolve a linha gravada — o vendedor vê 'Gravado no banco ✓'.
+  // BLOCO 279 (regra do dono): a caixa "Atualizar WhatsApp / Localização"
+  // (BLOCO 72) SAIU da tela da venda. No lugar dela nasce o card
+  // "OBSERVAÇÃO DESTA VENDA": texto livre sobre a venda que fica SALVO NO
+  // BANCO (sales.observacoes — SQL do bloco 279) e volta ao abrir a venda
+  // de novo, em qualquer aparelho. O clientLocal continua — cupom impresso,
+  // Janela Fiscal e BoletoCard usam os dados do cliente.
   // ============================================================
   const [clientLocal, setClientLocal] = useState<Client>(client);
   useEffect(() => { setClientLocal(client); }, [client]);
 
-  const [contatoAberto, setContatoAberto] = useState(false);
-  const [zapStr, setZapStr] = useState('');
-  const [gpsSt, setGpsSt] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
-  const [gpsPin, setGpsPin] = useState('');
-  const [gpsEnd, setGpsEnd] = useState('');
-  const [gpsBai, setGpsBai] = useState('');
-  const [zapSaving, setZapSaving] = useState(false);
-
-  // mascara progressiva de telefone BR — igual ao modal do vendedor
-  const formatarZapCupom = (v: string): string => {
-    const d = (v || '').replace(/\D/g, '').slice(0, 11);
-    if (d.length <= 2) return d;
-    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  };
-  // telefone lixo ('0', '-', vazio) = campo nasce limpo pra digitar
-  const zapVazio = (val: any): boolean => {
-    const s = String(val ?? '').trim();
-    if (!s) return true;
-    return s.replace(/[^a-zA-Z0-9]/g, '').length < 3;
-  };
-
-  const presetContato = () => {
-    setZapStr(zapVazio(clientLocal.telefone) ? '' : (clientLocal.telefone || ''));
-    const pin = clientLocal.pinLocalizacao || '';
-    setGpsPin(pin);
-    setGpsSt(pin.length >= 5 ? 'done' : 'idle');
-    setGpsEnd('');
-    setGpsBai('');
-  };
-
-  const capturarGPSCupom = () => {
-    if (!('geolocation' in navigator)) { avisar('GPS não suportado neste aparelho.'); return; }
-    setGpsSt('loading');
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const lat = pos.coords.latitude;
-      const lng = pos.coords.longitude;
-      setGpsPin(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
-      setGpsEnd('');
-      setGpsBai('');
-      try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`, { headers: { 'Accept-Language': 'pt-BR' } });
-        const d = await r.json();
-        if (d?.address) {
-          const a = d.address;
-          const rua = a.road || a.pedestrian || a.street || '';
-          const num = a.house_number || '';
-          setGpsEnd(`${rua}${num ? ', ' + num : ''}`);
-          setGpsBai(a.suburb || a.neighbourhood || a.city_district || a.village || '');
-        }
-      } catch { /* salva só as coordenadas */ }
-      setGpsSt('done');
-    }, () => setGpsSt('error'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-  };
-
-  // BLOCO 72: o Cupom de preview nem sempre recebe showToast — quando falta,
-  // usa o modal interno (a validação NUNCA fica muda).
+  // Aviso interno — o Cupom de preview nem sempre recebe showToast: quando
+  // falta, usa o modal (a validação NUNCA fica muda).
   const avisar = (msg: string, tipo: 'success' | 'error' = 'error') => {
     if (showToast) { showToast(msg, tipo); return; }
     setModal({ title: tipo === 'error' ? 'Atenção' : 'Pronto!', message: msg, icon: tipo === 'error' ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-circle-check', type: 'alert', onConfirm: () => setModal(null) });
   };
 
-  const salvarContatoCupom = async () => {
-    if (zapSaving || !clientLocal?.id) return;
-    const zapDigitado = !!zapStr.trim();
-    if (zapDigitado && zapStr.replace(/\D/g, '').length < 10) {
-      avisar('WhatsApp incompleto — digite DDD + número (ex: 54 99999-9999).');
+  // ----- BLOCO 279: card OBSERVAÇÃO DESTA VENDA -----
+  // Aparece em TODA venda salva (id real) — independe de allowNota, pois é
+  // recado do dono sobre a venda, não documento fiscal.
+  const obsHabilitada = !!saleLocal.id && saleLocal.id !== 'preview';
+  const [obsStr, setObsStr] = useState<string>(() => sale.observacoes || '');
+  const [obsSaving, setObsSaving] = useState(false);
+  const [obsSalva, setObsSalva] = useState(false);
+  // trocou de venda = recarrega a observação gravada e apaga o selo "salva"
+  useEffect(() => { setObsStr(sale.observacoes || ''); setObsSalva(false); }, [sale.id, sale.observacoes]);
+
+  const salvarObservacao = async () => {
+    if (obsSaving) return;
+    if (!obsHabilitada) {
+      avisar('Finalize a venda primeiro — a observação grava junto da venda no banco.');
       return;
     }
-    const body: any = { clientId: clientLocal.id };
-    if (zapDigitado) body.telefone = zapStr.trim();
-    if (gpsPin && gpsPin.length >= 5) {
-      body.pinLocalizacao = gpsPin;
-      if (gpsEnd) body.endereco = gpsEnd;
-      if (gpsBai) body.bairro = gpsBai;
+    setObsSaving(true);
+    const txt = obsStr.trim();
+    const ok = await saleService.updateSale(String(saleLocal.id), { observacoes: txt });
+    if (ok) {
+      setSaleLocal((s) => ({ ...s, observacoes: txt }));
+      setObsSalva(true);
+      avisar(txt ? 'Observação salva na venda ✓' : 'Observação apagada ✓', 'success');
+    } else {
+      avisar('Não gravou — rode o SQL do BLOCO 279 no Supabase (Observações da venda) e tente de novo.');
     }
-    if (!body.telefone && !body.pinLocalizacao) {
-      avisar('Nada para salvar — capture a localização ou digite o WhatsApp.');
-      return;
-    }
-    setZapSaving(true);
-    try {
-      const res = await fetch('/api/clientes/contato', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(body) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) {
-        avisar(data.erro || 'Não gravou no banco — tente de novo.');
-      } else {
-        // o servidor devolveu a LINHA gravada — persistência provada
-        const row = data.cliente || {};
-        setClientLocal((c: Client) => ({
-          ...c,
-          telefone: row.telefone ?? (body.telefone || c.telefone),
-          pinLocalizacao: row.pin_localizacao ?? body.pinLocalizacao ?? c.pinLocalizacao,
-          endereco: body.endereco ? (row.endereco ?? body.endereco) : c.endereco,
-          bairro: body.bairro ? (row.bairro ?? body.bairro) : c.bairro,
-        }));
-        avisar('Gravado no banco ✓', 'success');
-        setContatoAberto(false);
-      }
-    } catch {
-      avisar('Falha de conexão ao gravar.');
-    }
-    setZapSaving(false);
+    setObsSaving(false);
   };
 
   // BLOCO 13: texto do cupom vem do gerador COMPARTILHADO (cupomTexto.ts) —
@@ -641,11 +571,42 @@ Total: R$ ${(sale.valorTotal || 0).toFixed(2)}`, icon:'fa-solid fa-print', onCon
           )}
 
           {/* ============================================================
-              BLOCO 134: MAIS OPÇÕES — WhatsApp/Localização e Estornar
-              saem da cara da tela (o dono reclamou de botões demais);
-              ficam atrás de UM toque, sem competir com FISCAL/BOLETO.
+              BLOCO 279 (regra do dono): card OBSERVAÇÃO DESTA VENDA — ocupa
+              o lugar da caixa "Atualizar WhatsApp / Localização" (BLOCO 72,
+              REMOVIDA). Texto livre sobre a venda que fica SALVO NO BANCO
+              (sales.observacoes — SQL do bloco 279): abre a venda de novo
+              (histórico, fila, cliente) e o texto continua lá.
               ============================================================ */}
-          {(clientLocal?.id || (allowDelete && onDeleteSale)) && (
+          {obsHabilitada && (
+            <div className="rounded-2xl border border-gray-200 bg-white p-3 space-y-2">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-comment-dots text-amber-500 text-xs"></i>
+                <span className="text-[9px] font-black uppercase text-gray-500 flex-1">Observação desta venda</span>
+                {obsSalva && (
+                  <span className="text-[8px] font-black text-emerald-600 uppercase"><i className="fa-solid fa-circle-check mr-0.5"></i>salva</span>
+                )}
+              </div>
+              <textarea
+                value={obsStr}
+                onChange={(e) => { setObsStr(e.target.value); setObsSalva(false); }}
+                placeholder="Escreva algo sobre essa venda (fica salvo neste card)..."
+                rows={3}
+                maxLength={4000}
+                aria-label="Observação da venda"
+                className="w-full px-3 py-2.5 bg-gray-50 rounded-xl text-[11px] font-semibold leading-snug outline-none border-2 border-transparent focus:border-amber-200 resize-none min-h-[64px]"
+              />
+              <button onClick={salvarObservacao} disabled={obsSaving} className="w-full bg-amber-500 text-white font-black py-2.5 rounded-xl text-[9px] uppercase tracking-widest active:scale-95 disabled:opacity-60 flex items-center justify-center gap-1.5">
+                <i className={`fa-solid ${obsSaving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'}`}></i>{obsSaving ? 'Gravando...' : 'Salvar observação'}
+              </button>
+            </div>
+          )}
+
+          {/* ============================================================
+              BLOCO 134 -> 279: "MAIS OPÇÕES" agora guarda SÓ o Estornar —
+              a caixa de WhatsApp/Localização (BLOCO 72) foi REMOVIDA pelo
+              pedido do dono (o lugar dela virou o card de observação).
+              ============================================================ */}
+          {allowDelete && onDeleteSale && (
             <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
               <button onClick={() => setMaisAberto(!maisAberto)} className="w-full flex items-center gap-2 p-3 text-left" aria-expanded={maisAberto}>
                 <i className="fa-solid fa-sliders text-gray-400 text-xs"></i>
@@ -654,48 +615,9 @@ Total: R$ ${(sale.valorTotal || 0).toFixed(2)}`, icon:'fa-solid fa-print', onCon
               </button>
               {maisAberto && (
                 <div className="px-3 pb-3 space-y-3">
-                  {/* ===== BLOCO 72: atualizar WhatsApp/Localização do cliente ===== */}
-                  {clientLocal?.id && (
-                    <div>
-                      <button onClick={() => { if (!contatoAberto) presetContato(); setContatoAberto(!contatoAberto); }} className="w-full flex items-center gap-2 p-2.5 text-left" aria-expanded={contatoAberto}>
-                        <i className="fa-solid fa-user-pen text-gray-400 text-xs"></i>
-                        <span className="text-[9px] font-black uppercase text-gray-500 flex-1">Atualizar WhatsApp / Localização</span>
-                        <i className={`fa-solid fa-chevron-${contatoAberto ? 'up' : 'down'} text-[9px] text-gray-300`}></i>
-                      </button>
-                      {contatoAberto && (
-                        <div className="pb-1 space-y-2.5">
-                          <div className="space-y-1">
-                            <label className="text-[8px] font-black text-gray-400 uppercase ml-1">WhatsApp do cliente</label>
-                            <div className="relative">
-                              <i className="fa-brands fa-whatsapp absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500"></i>
-                              <input type="tel" value={zapStr} onChange={e => setZapStr(formatarZapCupom(e.target.value))} placeholder="(54) 99999-9999" inputMode="tel" className="w-full pl-9 pr-3 py-3 bg-gray-50 rounded-xl font-black text-base outline-none border-2 border-transparent focus:border-emerald-200" />
-                            </div>
-                          </div>
-                          <div className={`p-3 rounded-xl border-2 border-dashed flex items-center gap-2 ${gpsSt === 'done' ? 'bg-emerald-50 border-emerald-200' : gpsSt === 'loading' ? 'bg-blue-50 border-blue-200 animate-pulse' : 'bg-amber-50 border-amber-200'}`}>
-                            <i className={`fa-solid ${gpsSt === 'done' ? 'fa-check text-emerald-600' : gpsSt === 'loading' ? 'fa-spinner fa-spin text-blue-500' : 'fa-location-crosshairs text-amber-500'}`}></i>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-[9px] font-black text-gray-700 uppercase leading-tight">Localização</p>
-                              <p className="text-[8px] text-gray-400 leading-snug">
-                                {gpsSt === 'done' ? ((gpsEnd || gpsBai) ? `${gpsEnd}${gpsEnd && gpsBai ? ' — ' : ''}${gpsBai}` : 'Capturada') : gpsSt === 'loading' ? 'Obtendo...' : gpsSt === 'error' ? 'GPS negado — tente de novo' : 'Toque em capturar'}
-                              </p>
-                            </div>
-                            {gpsSt !== 'done' && (
-                              <button onClick={capturarGPSCupom} disabled={gpsSt === 'loading'} className="bg-amber-500 text-white text-[9px] font-black uppercase px-3 py-2.5 rounded-lg active:scale-95 disabled:opacity-50 flex-shrink-0">Capturar</button>
-                            )}
-                          </div>
-                          <button onClick={salvarContatoCupom} disabled={zapSaving} className="w-full bg-emerald-600 text-white font-black py-3 rounded-xl text-[9px] uppercase tracking-widest active:scale-95 disabled:opacity-60 flex items-center justify-center gap-1.5">
-                            <i className={`fa-solid ${zapSaving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'}`}></i>{zapSaving ? 'Gravando...' : 'Salvar no banco'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {allowDelete && onDeleteSale && (
-                    <button onClick={handleDelete} className="w-full bg-white text-rose-600 border border-rose-100 font-black py-3.5 rounded-2xl active:scale-95 text-[10px] uppercase flex items-center justify-center gap-2 hover:bg-rose-50 transition-colors">
-                      <i className="fa-solid fa-trash-can"></i> Estornar / Excluir Venda
-                    </button>
-                  )}
+                  <button onClick={handleDelete} className="w-full bg-white text-rose-600 border border-rose-100 font-black py-3.5 rounded-2xl active:scale-95 text-[10px] uppercase flex items-center justify-center gap-2 hover:bg-rose-50 transition-colors">
+                    <i className="fa-solid fa-trash-can"></i> Estornar / Excluir Venda
+                  </button>
                 </div>
               )}
             </div>

@@ -11,12 +11,15 @@ let modoColCache: boolean | null = null;
 // BLOCO 142: lembra se a coluna sales.nota_emitida_em existe (SQL do Bloco 108).
 // Ela alimenta o PRAZO SEFAZ de cancelamento (NFC-e 30min / NF-e 24h). null = nao sondado.
 let emitidaColCache: boolean | null = null;
+// BLOCO 279: lembra se a coluna sales.observacoes existe (SQL do bloco 279 —
+// card "OBSERVAÇÃO DESTA VENDA" no cupom). null = ainda não sondado.
+let obsColCache: boolean | null = null;
 
 // BLOCO 142: colunas-base das vendas (sem modo_nota / nota_emitida_em — entram
 // dinamicamente conforme as sondagens; nota_ref existe desde o SQL do Bloco 10).
 const SALES_BASE = 'id, vendedor_id, client_id, valor_total, valor_pago, metodo_pagamento, detalhe_pagamento, status_pagamento, data_vencimento, data_venda, nota_status, nota_tipo, nota_numero, nota_ref, nota_pdf_url, nota_erro, nota_chave, tipo_venda, entrega_status, trocas, prioridade, separado, entregador_id';
 const SALES_ITEMS = 'sale_items(produto_id, quantidade, preco_venda)';
-const salesCols = () => [SALES_BASE, modoColCache ? 'modo_nota' : '', emitidaColCache ? 'nota_emitida_em' : '', SALES_ITEMS].filter(Boolean).join(', ');
+const salesCols = () => [SALES_BASE, modoColCache ? 'modo_nota' : '', emitidaColCache ? 'nota_emitida_em' : '', obsColCache === false ? '' : 'observacoes', SALES_ITEMS].filter(Boolean).join(', ');
 
 export const saleService = {
   async getAllSales(): Promise<Sale[]> {
@@ -29,21 +32,23 @@ export const saleService = {
     // BLOCO 29/142: modo_nota e nota_emitida_em entram por sondagem dedicada
     // (cada uma tem fallback proprio — uma coluna ausente nao tira a outra).
     let data: any[];
-    if (modoColCache !== null && emitidaColCache !== null) {
+    if (modoColCache !== null && emitidaColCache !== null && obsColCache !== null) {
       data = await fetchAllPages<any>('sales', salesCols());
     } else {
       try {
         data = await fetchAllPages<any>('sales', salesCols());
         if (modoColCache === null) modoColCache = true;
         if (emitidaColCache === null) emitidaColCache = true;
+        if (obsColCache === null) obsColCache = true;
       } catch (e: any) {
-        // BLOCO 30/142: qualquer falha (coluna inexistente antes do SQL, rede, RLS)
+        // BLOCO 30/142/279: qualquer falha (coluna inexistente antes do SQL, rede, RLS)
         // desliga SO a coluna culpada e tenta de novo — colunas antigas garantidas,
         // SEM comprovante_foto (protege egress). '*' so como ultimo recurso absoluto.
         const msg = String(e?.message || '');
         console.error('[sales] leitura enriquecida falhou, ajustando sondagem:', msg);
         if (/modo_nota/i.test(msg)) modoColCache = false;
         if (/nota_emitida_em/i.test(msg)) emitidaColCache = false;
+        if (/observacoes/i.test(msg)) obsColCache = false;
         try {
           data = await fetchAllPages<any>('sales', salesCols());
         } catch (e2: any) {
@@ -91,6 +96,8 @@ export const saleService = {
       entregadorId: s.entregador_id || undefined,
       // BLOCO 29 (ROTA 2): modo do atendimento (NFE|NFCE|CUPOM) — pre-SQL = undefined
       modoNota: s.modo_nota || undefined,
+      // BLOCO 279: observação livre da venda (card no cupom) — pre-SQL = undefined
+      observacoes: s.observacoes || undefined,
     })) as Sale[];
   },
 
@@ -187,6 +194,9 @@ export const saleService = {
     // Colunas só existem após o SQL 172 — o chamador grava best-effort.
     if ((updates as any).baixaOrigem !== undefined) payload.baixa_origem = (updates as any).baixaOrigem;
     if ((updates as any).baixaEm !== undefined) payload.baixa_em = (updates as any).baixaEm;
+    // BLOCO 279: observação livre da venda (card no cupom). A coluna só existe
+    // após o SQL do bloco 279 — falha antes disso volta false (o chamador avisa).
+    if ((updates as any).observacoes !== undefined) payload.observacoes = String((updates as any).observacoes);
     const { error } = await supabase.from('sales').update(payload).eq('id', id);
     return !error;
   },

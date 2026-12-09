@@ -198,6 +198,8 @@ export interface Sale {
   notaEmitidaEm?: string;
   /** Bloco 29 (ROTA 2): modo do atendimento — define o estoque de casa da baixa e a margem real */
   modoNota?: ModoNota;
+  /** BLOCO 279: observação livre do dono sobre a venda — card no cupom, fica salvo no banco */
+  observacoes?: string;
 }
 
 export interface Commission {

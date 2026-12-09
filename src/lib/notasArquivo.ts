@@ -2,16 +2,16 @@ import { NextResponse } from 'next/server';
 import { getServiceClient } from '@/lib/serverSupabase';
 import { lerArquivoNota, coletarArquivosNota, caminhoArquivo, gravarNoStorage, invalidaPresenca, MIME_HTML } from '@/lib/focusArquivos';
 import { FocusDoc } from '@/lib/focusNfe';
-// BLOCO 277 — DANFE A4 no LAYOUT CLÁSSICO OFICIAL: as notas importadas por XML
-// já arquivadas com o DANFE simplificado antigo são REGERADAS no primeiro
-// download (o XML autorizado fica no nosso storage) — o dono vê o leiaute
-// clássico (modelo da Focus) em TODA NF-e A4, sem ação manual.
-// BLOCO 278 — o dono "achou uma nota e não mudou o layout" (nota 309 emitida
-// PELO APP): o PDF da FOCUS hoje sai com o LEIAUTE NOVO da Focus (IBS/CBS/IS —
-// reforma tributária) e não o antigo que ele quer como oficial. A partir de
-// agora TODA NF-e (modelo 55) em A4 é GERADA DO XML no leiaute clássico
-// (danfeA4.ts) — o PDF da Focus deixa de ser servido para NF-e e vira
-// APENAS o fallback quando o XML não existe/não parseia (nunca fica sem nota).
+// BLOCO 280 — VOLTA AO LAYOUT ORIGINAL DO DANFE A4 (desfaz as ordens dos
+// BLOCOS 277/278 — as DUAS mexidas que o dono mandou reverter): o dono comparou
+// o modelo danfe.pdf (NF-e 263) com o que o sistema entregou depois delas e
+// decidiu — "ache o commit correto tinhamos esse layout correto e vc mexeu 2
+// vezes... precisa ser exatamente assim". O layout original EXATO é o PDF
+// gerado pela FOCUS (é o mesmo arquivo do modelo anexo) e ele volta a ser
+// servido PRIMEIRO em toda NF-e A4 (app, portal, WhatsApp e portal do cliente).
+// O DANFE gerado do XML (danfeA4.ts) fica APENAS como fallback para notas SEM
+// PDF nenhum: as importadas por XML de terceiro (ref = chave de 44 dígitos,
+// não existem na Focus) e as notas do app sem arquivo disponível.
 import { gerarDanfeA4DeXml, MARCADOR_DANFE_A4_CLASSICO } from '@/lib/danfeA4';
 
 /**
@@ -63,38 +63,68 @@ async function nomeCliente(client_id: string | null): Promise<{ cliente: string 
 }
 
 // -----------------------------------------------------------------
-// BLOCO 278 — DANFE A4 CLÁSSICO PARA TODA NF-e (modelo 55): ordem de
-// tentativa — 1) HTML clássico já arquivado (marcador do 277) é servido
-// direto (idempotente); 2) XML no nosso storage → gera o clássico e
-// arquiva por cima do .html; 3) sem XML local → coleta na Focus agora
-// (arquiva XML/PDF/cancelamento) e gera. Qualquer falha devolve null e
-// o chamador cai no fluxo antigo (PDF da Focus) — o dono nunca fica sem
-// nota. NFC-e (cupom) não entra nesta regra.
+// BLOCO 280 — FLUXO DO PDF DA NF-e A4 NO LAYOUT ORIGINAL (desfaz a ordem do
+// BLOCO 278): 1) PDF DA FOCUS arquivado → serve direto (o arquivo exato do
+// modelo danfe.pdf aprovado pelo dono); 2) nota emitida pelo app sem PDF
+// local → coleta na Focus AGORA (ARQUIVA O PDF ORIGINAL) e serve; 3) só
+// quando não existe PDF nenhum — nota importada por XML de terceiro (ref =
+// chave de 44 dígitos, nunca tem PDF na Focus) ou nota do app sem arquivo —
+// cai no DANFE A4 CLÁSSICO gerado do XML autorizado (danfeA4.ts): HTML
+// clássico arquivado (marcador do 277) serve direto e o velho DANFE
+// simplificado (sem marcador) é regerado do XML antes de servir. NFC-e
+// (cupom) não entra neste fluxo.
 // -----------------------------------------------------------------
-async function servirDanfeA4Classico(
+async function servirNfeA4Pdf(
   doc: FocusDoc,
   ref: string,
   numero: string,
   client_id: string | null,
-): Promise<NextResponse | null> {
+): Promise<NextResponse> {
+  const caminhoPdf = caminhoArquivo(doc, ref, 'pdf', 'pdf');
+  const caminhoHtml = caminhoArquivo(doc, ref, 'pdf', 'html');
+
+  // 1. PDF DA FOCUS ARQUIVADO = LAYOUT ORIGINAL OFICIAL → serve direto
+  const pdfLocal = await lerArquivoNota(caminhoPdf);
+  if (pdfLocal) {
+    const { cliente } = await nomeCliente(client_id);
+    return resposta(pdfLocal, 'NFe', numero, cliente);
+  }
+
+  // 2. NOTA IMPORTADA POR XML (ref = chave de acesso com 44 dígitos): nota de
+  // terceiro NUNCA tem PDF na Focus — pula a coleta e vai direto pro clássico
+  // gerado do XML (passo 4), sem gastar chamada na Focus.
+  const importada = /^\d{44}$/.test(ref.trim());
+
+  let coletaErro: string | null = null;
+  let coletaStatus = '';
+  if (!importada) {
+    // 3. EMITIDA PELO APP: coleta na Focus AGORA e ARQUIVA O PDF ORIGINAL —
+    // o próximo download já sai do nosso sistema no layout do modelo.
+    const coleta = await coletarArquivosNota(doc, ref);
+    invalidaPresenca();
+    if (!coleta.ok) coletaErro = coleta.motivo || 'erro desconhecido';
+    if (coleta.semArquivo) coletaStatus = coleta.status || 'processando';
+    if (coleta.ok && !coleta.semArquivo) {
+      const pdfColetado = await lerArquivoNota(caminhoPdf);
+      if (pdfColetado) {
+        const { cliente } = await nomeCliente(client_id);
+        return resposta(pdfColetado, 'NFe', coleta.numero || numero, cliente);
+      }
+    }
+  }
+
+  // 4. FALLBACK SEM PDF NENHUM — DANFE A4 CLÁSSICO DO XML (mesmo leiaute do
+  // modelo): HTML clássico arquivado serve direto; DANFE simplificado antigo
+  // (sem marcador) é regerado do XML autorizado e gravado por cima
+  // (idempotente). Foco da coleta falhou mas existe XML local, o clássico
+  // garante que o dono NUNCA fique sem nota.
   try {
-    const caminhoHtml = caminhoArquivo(doc, ref, 'pdf', 'html');
-    // 1. HTML clássico arquivado de um download anterior → serve direto
     const htmlAtual = await lerArquivoNota(caminhoHtml);
     if (htmlAtual && htmlAtual.bytes.toString('utf8').includes(MARCADOR_DANFE_A4_CLASSICO)) {
       const { cliente } = await nomeCliente(client_id);
       return resposta({ bytes: htmlAtual.bytes, contentType: htmlAtual.contentType || MIME_HTML, ext: 'html' }, 'NFe', numero, cliente);
     }
-    // 2. XML no nosso sistema → gera o clássico e arquiva por cima do .html
-    let xmlLocal = await lerArquivoNota(caminhoArquivo(doc, ref, 'xml'));
-    if (!xmlLocal) {
-      // 3. sem XML no sistema → busca na Focus agora (arquiva xml/pdf/can)
-      const coleta = await coletarArquivosNota(doc, ref);
-      invalidaPresenca();
-      if (coleta.ok && !coleta.semArquivo) {
-        xmlLocal = await lerArquivoNota(caminhoArquivo(doc, ref, 'xml'));
-      }
-    }
+    const xmlLocal = await lerArquivoNota(caminhoArquivo(doc, ref, 'xml'));
     if (xmlLocal) {
       const cnpjConta = (process.env.FOCUS_NFE_CNPJ || '').replace(/\D/g, '');
       const novo = gerarDanfeA4DeXml(xmlLocal.bytes.toString('utf8'), cnpjConta);
@@ -106,8 +136,22 @@ async function servirDanfeA4Classico(
         return resposta({ bytes, contentType: MIME_HTML, ext: 'html' }, 'NFe', numero, cliente);
       }
     }
-  } catch { /* clássico é best-effort — o chamador cai no fluxo antigo */ }
-  return null;
+    // Rede de segurança: sem XML aproveitável mas com HTML arquivado — serve o
+    // que existe (nunca deixa a nota sumir; no normal este ponto não é atingido).
+    if (htmlAtual) {
+      const { cliente } = await nomeCliente(client_id);
+      return resposta({ bytes: htmlAtual.bytes, contentType: htmlAtual.contentType || MIME_HTML, ext: 'html' }, 'NFe', numero, cliente);
+    }
+  } catch { /* clássico é best-effort — os erros de baixo mantêm o fluxo antigo */ }
+
+  // 5. NADA — mesmos erros do fluxo original (pré-277)
+  if (coletaErro) {
+    return NextResponse.json({ ok: false, erro: `Falha ao buscar na Focus NFe: ${coletaErro}` }, { status: 502 });
+  }
+  if (coletaStatus) {
+    return NextResponse.json({ ok: false, erro: `Nota ${coletaStatus} — sem arquivo na SEFAZ ainda.` }, { status: 409 });
+  }
+  return NextResponse.json({ ok: false, erro: 'Arquivo nao disponivel nem no sistema nem na Focus. Consulte a nota e tente de novo.' }, { status: 404 });
 }
 
 /** 1º nosso storage, 2º Focus (arquivando), 3º erro claro. */
@@ -119,18 +163,17 @@ export async function respostaArquivoNota(
   client_id: string | null,
 ): Promise<NextResponse> {
   // -----------------------------------------------------------------
-  // BLOCO 278 — TODA NF-e A4 sai no LEIAUTE CLÁSSICO OFICIAL gerado do
-  // XML autorizado (o dono quer o layout antigo em TODAS as NFe A4 — a
-  // nota 309 emitida pelo app ainda vinha com o leiaute NOVO da Focus,
-  // IBS/CBS/IS). O PDF da Focus vira APENAS o fallback (XML ausente ou
-  // ilegível). NFC-e (modelo 65, cupom) segue o fluxo antigo.
+  // BLOCO 280 — NF-e A4 no LAYOUT ORIGINAL OFICIAL: o PDF DA FOCUS volta a
+  // ser servido PRIMEIRO em toda NF-e (é o arquivo exato do modelo danfe.pdf
+  // que o dono aprovou). Desfez a ordem do BLOCO 278, que colocava a
+  // reprodução própria do XML na frente dele. NFC-e (modelo 65, cupom) e
+  // XML seguem o fluxo original abaixo.
   // -----------------------------------------------------------------
   if (tipo === 'pdf' && doc === 'nfe') {
-    const classico = await servirDanfeA4Classico(doc, ref, numero, client_id);
-    if (classico) return classico;
+    return servirNfeA4Pdf(doc, ref, numero, client_id);
   }
 
-  // 1. NOSSO sistema (pdf tenta .pdf e depois .html do DANFCe)
+  // 1. NOSSO sistema (NFC-e: .pdf legado e depois .html do DANFCe)
   const candidatos: string[] = [];
   if (tipo === 'pdf') candidatos.push(caminhoArquivo(doc, ref, 'pdf', 'pdf'), caminhoArquivo(doc, ref, 'pdf', 'html'));
   else if (tipo === 'xml') candidatos.push(caminhoArquivo(doc, ref, 'xml'));

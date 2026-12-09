@@ -33,6 +33,10 @@ interface Sale {
   nota_numero?: string | null;
   nota_pdf_url?: string | null;
   nota_xml_url?: string | null;
+  /** BLOCO 278: links ASSINADOS pela NOSSA rota (NF-e sai no LEIAUTE CLÁSSICO
+   *  OFICIAL) — caem junto com a venda; os _url da Focus ficam como fallback. */
+  nota_pdf_link?: string | null;
+  nota_xml_link?: string | null;
   sale_items: SaleItem[];
   /** Historico organizado dos recebimentos (pagamentos parciais) */
   pagamentos?: Pagamento[];
@@ -646,13 +650,18 @@ export default function ClienteDashboard() {
               <div className="space-y-2">
                 {notasFiscais.map(s => {
                   const label = notaRotulo(s.nota_tipo, s.nota_numero);
-                  const pdfUrl = s.nota_pdf_url || '';
-                  const xmlUrl = s.nota_xml_url || '';
+                  // BLOCO 278: DANFE/XML pela NOSSA rota (leiaute clássico oficial);
+                  // sem link assinado (API antiga em cache) cai no pdf_url da Focus
+                  const pdfUrl = s.nota_pdf_link || s.nota_pdf_url || '';
+                  const xmlUrl = s.nota_xml_link || s.nota_xml_url || '';
+                  // WhatsApp exige URL ABSOLUTA — o link assinado nasce relativo
+                  // e ganha a origem atual na hora de montar a mensagem
+                  const absLink = (u: string) => (/^https?:\/\//i.test(u) ? u : `${window.location.origin}${u}`);
                   // WhatsApp: numero da nota + links disponiveis (PDF/XML), tudo URL-encodado
                   const waTexto = encodeURIComponent(
                     `Nota fiscal ${label} da compra de ${formatDate(s.data_venda)}` +
-                    (pdfUrl ? `\nDANFE (PDF): ${pdfUrl}` : '') +
-                    (xmlUrl ? `\nXML: ${xmlUrl}` : '')
+                    (pdfUrl ? `\nDANFE (PDF): ${absLink(pdfUrl)}` : '') +
+                    (xmlUrl ? `\nXML: ${absLink(xmlUrl)}` : '')
                   );
                   const badge = s.nota_status ? NOTA_META[s.nota_status] : undefined;
                   return (

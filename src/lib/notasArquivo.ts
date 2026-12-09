@@ -6,6 +6,12 @@ import { FocusDoc } from '@/lib/focusNfe';
 // já arquivadas com o DANFE simplificado antigo são REGERADAS no primeiro
 // download (o XML autorizado fica no nosso storage) — o dono vê o leiaute
 // clássico (modelo da Focus) em TODA NF-e A4, sem ação manual.
+// BLOCO 278 — o dono "achou uma nota e não mudou o layout" (nota 309 emitida
+// PELO APP): o PDF da FOCUS hoje sai com o LEIAUTE NOVO da Focus (IBS/CBS/IS —
+// reforma tributária) e não o antigo que ele quer como oficial. A partir de
+// agora TODA NF-e (modelo 55) em A4 é GERADA DO XML no leiaute clássico
+// (danfeA4.ts) — o PDF da Focus deixa de ser servido para NF-e e vira
+// APENAS o fallback quando o XML não existe/não parseia (nunca fica sem nota).
 import { gerarDanfeA4DeXml, MARCADOR_DANFE_A4_CLASSICO } from '@/lib/danfeA4';
 
 /**
@@ -56,6 +62,54 @@ async function nomeCliente(client_id: string | null): Promise<{ cliente: string 
   }
 }
 
+// -----------------------------------------------------------------
+// BLOCO 278 — DANFE A4 CLÁSSICO PARA TODA NF-e (modelo 55): ordem de
+// tentativa — 1) HTML clássico já arquivado (marcador do 277) é servido
+// direto (idempotente); 2) XML no nosso storage → gera o clássico e
+// arquiva por cima do .html; 3) sem XML local → coleta na Focus agora
+// (arquiva XML/PDF/cancelamento) e gera. Qualquer falha devolve null e
+// o chamador cai no fluxo antigo (PDF da Focus) — o dono nunca fica sem
+// nota. NFC-e (cupom) não entra nesta regra.
+// -----------------------------------------------------------------
+async function servirDanfeA4Classico(
+  doc: FocusDoc,
+  ref: string,
+  numero: string,
+  client_id: string | null,
+): Promise<NextResponse | null> {
+  try {
+    const caminhoHtml = caminhoArquivo(doc, ref, 'pdf', 'html');
+    // 1. HTML clássico arquivado de um download anterior → serve direto
+    const htmlAtual = await lerArquivoNota(caminhoHtml);
+    if (htmlAtual && htmlAtual.bytes.toString('utf8').includes(MARCADOR_DANFE_A4_CLASSICO)) {
+      const { cliente } = await nomeCliente(client_id);
+      return resposta({ bytes: htmlAtual.bytes, contentType: htmlAtual.contentType || MIME_HTML, ext: 'html' }, 'NFe', numero, cliente);
+    }
+    // 2. XML no nosso sistema → gera o clássico e arquiva por cima do .html
+    let xmlLocal = await lerArquivoNota(caminhoArquivo(doc, ref, 'xml'));
+    if (!xmlLocal) {
+      // 3. sem XML no sistema → busca na Focus agora (arquiva xml/pdf/can)
+      const coleta = await coletarArquivosNota(doc, ref);
+      invalidaPresenca();
+      if (coleta.ok && !coleta.semArquivo) {
+        xmlLocal = await lerArquivoNota(caminhoArquivo(doc, ref, 'xml'));
+      }
+    }
+    if (xmlLocal) {
+      const cnpjConta = (process.env.FOCUS_NFE_CNPJ || '').replace(/\D/g, '');
+      const novo = gerarDanfeA4DeXml(xmlLocal.bytes.toString('utf8'), cnpjConta);
+      if (novo) {
+        const bytes = Buffer.from(novo, 'utf8');
+        await gravarNoStorage(caminhoHtml, bytes, MIME_HTML);
+        invalidaPresenca();
+        const { cliente } = await nomeCliente(client_id);
+        return resposta({ bytes, contentType: MIME_HTML, ext: 'html' }, 'NFe', numero, cliente);
+      }
+    }
+  } catch { /* clássico é best-effort — o chamador cai no fluxo antigo */ }
+  return null;
+}
+
 /** 1º nosso storage, 2º Focus (arquivando), 3º erro claro. */
 export async function respostaArquivoNota(
   doc: FocusDoc,
@@ -64,38 +118,23 @@ export async function respostaArquivoNota(
   numero: string,
   client_id: string | null,
 ): Promise<NextResponse> {
+  // -----------------------------------------------------------------
+  // BLOCO 278 — TODA NF-e A4 sai no LEIAUTE CLÁSSICO OFICIAL gerado do
+  // XML autorizado (o dono quer o layout antigo em TODAS as NFe A4 — a
+  // nota 309 emitida pelo app ainda vinha com o leiaute NOVO da Focus,
+  // IBS/CBS/IS). O PDF da Focus vira APENAS o fallback (XML ausente ou
+  // ilegível). NFC-e (modelo 65, cupom) segue o fluxo antigo.
+  // -----------------------------------------------------------------
+  if (tipo === 'pdf' && doc === 'nfe') {
+    const classico = await servirDanfeA4Classico(doc, ref, numero, client_id);
+    if (classico) return classico;
+  }
+
   // 1. NOSSO sistema (pdf tenta .pdf e depois .html do DANFCe)
   const candidatos: string[] = [];
   if (tipo === 'pdf') candidatos.push(caminhoArquivo(doc, ref, 'pdf', 'pdf'), caminhoArquivo(doc, ref, 'pdf', 'html'));
   else if (tipo === 'xml') candidatos.push(caminhoArquivo(doc, ref, 'xml'));
   else candidatos.push(caminhoArquivo(doc, ref, 'xml-cancelamento'));
-
-  // -----------------------------------------------------------------
-  // BLOCO 277 — REGERAÇÃO SILENCIOSA (idempotente): DANFE HTML de NF-e
-  // arquivado SEM o marcador do leiaute clássico (= gerado pela versão
-  // antiga, simplificada) é refeito do XML autorizado e gravado por cima;
-  // o download devolve JÁ o novo. Nota com PDF da Focus (vendas do app)
-  // nunca entra aqui: o candidato .pdf existe e é servido primeiro.
-  // -----------------------------------------------------------------
-  if (tipo === 'pdf' && doc === 'nfe') {
-    try {
-      const htmlVelho = await lerArquivoNota(caminhoArquivo(doc, ref, 'pdf', 'html'));
-      if (htmlVelho && !htmlVelho.bytes.toString('utf8').includes(MARCADOR_DANFE_A4_CLASSICO)) {
-        const xmlLocal = await lerArquivoNota(caminhoArquivo(doc, ref, 'xml'));
-        if (xmlLocal) {
-          const cnpjConta = (process.env.FOCUS_NFE_CNPJ || '').replace(/\D/g, '');
-          const novo = gerarDanfeA4DeXml(xmlLocal.bytes.toString('utf8'), cnpjConta);
-          if (novo) {
-            const bytes = Buffer.from(novo, 'utf8');
-            const gravou = await gravarNoStorage(caminhoArquivo(doc, ref, 'pdf', 'html'), bytes, MIME_HTML);
-            if (gravou) invalidaPresenca();
-            const { cliente } = await nomeCliente(client_id);
-            return resposta({ bytes, contentType: MIME_HTML, ext: 'html' }, 'NFe', numero, cliente);
-          }
-        }
-      }
-    } catch { /* regeracao é best-effort — segue o fluxo normal */ }
-  }
 
   for (const c of candidatos) {
     const a = await lerArquivoNota(c);

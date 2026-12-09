@@ -16,6 +16,10 @@ import { imprimirHtmlViaBt } from '@/lib/impressaoHtml';
 // BLOCO 177: a Janela Fiscal agora tem os DOIS canais de impressão ao alcance
 // do toque (Bluetooth x USB do PC) — igual à impressão do cupom.
 import { imprimirHtmlViaUsb, temBluetoothNavegador } from '@/lib/usbPrint';
+// BLOCO 278: o DANFE A4 abre pela NOSSA rota autenticada (notas-arquivo) —
+// o servidor gera o LEIAUTE CLÁSSICO OFICIAL do XML e nunca mais manda o
+// dono para o PDF da Focus (que hoje sai no leiaute novo da reforma).
+import { authHeaders } from '@/services/userService';
 // BLOCO 132: regras de documento do cadastro (CPF/CNPJ no mesmo campo)
 import { tipoDocDigitos, validaCpfOuCnpj } from '@/lib/cnpjAutocomplete';
 // BLOCO 134 (regra do dono): preço anônimo SÓ na NFC-e anônima; o cupom
@@ -66,6 +70,37 @@ const JanelaFiscal: React.FC<JanelaFiscalProps> = ({ sale, client, nota, focus, 
   // Web Bluetooth) só aparece o botão USB.
   const [ocupado, setOcupado] = useState<'bt' | 'usb' | ''>('');
   const [temBt] = useState(() => temBluetoothNavegador());
+  // BLOCO 278: estado do botão ABRIR DANFE A4 (busca pela nossa rota autenticada)
+  const [abrindoPdf, setAbrindoPdf] = useState(false);
+
+  /** BLOCO 278 — ABRIR DANFE A4 pelo NOSSO sistema: fetch autenticado em
+   *  /api/notas-arquivo (o servidor devolve o LEIAUTE CLÁSSICO gerado do XML
+   *  para NF-e, ou o arquivo arquivado da NFC-e) e abre num blob de aba nova.
+   *  Fallback: se o fetch falhar, usa o pdfUrl da Focus que já tínhamos — o
+   *  dono nunca fica sem a nota na mão. */
+  const abrirDanfeA4 = async () => {
+    if (abrindoPdf || !sale.id) return;
+    setAbrindoPdf(true);
+    try {
+      const res = await fetch(`/api/notas-arquivo?saleId=${encodeURIComponent(String(sale.id))}&tipo=pdf`, {
+        headers: { ...authHeaders() },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) throw new Error('arquivo vazio');
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 120_000);
+    } catch {
+      if (nota.pdfUrl) {
+        window.open(nota.pdfUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        showToast?.('Falha ao abrir o DANFE — tente de novo.', false);
+      }
+    } finally {
+      setAbrindoPdf(false);
+    }
+  };
   const [aberta, setAberta] = useState<OpcaoFiscal | null>(null);
   const [erro, setErro] = useState<string>('');
   const [info, setInfo] = useState<string>('');
@@ -422,11 +457,15 @@ const JanelaFiscal: React.FC<JanelaFiscalProps> = ({ sale, client, nota, focus, 
                       </button>
                     </div>
                   </div>
-                  {nota.pdfUrl && (
-                    <a href={nota.pdfUrl} target="_blank" rel="noopener noreferrer"
-                      className="block w-full bg-emerald-600 text-white font-black py-3.5 rounded-2xl text-center text-[10px] uppercase tracking-widest active:scale-95">
-                      <i className="fa-solid fa-file-pdf mr-1"></i> Abrir DANFE A4 (Focus)
-                    </a>
+                  {nota.status === 'AUTORIZADA' && (
+                    /* BLOCO 278: botão ABRIR DANFE pela NOSSA rota autenticada
+                       (NF-e sai no LEIAUTE CLÁSSICO OFICIAL gerado do XML — não
+                       é mais o PDF da Focus no leiaute novo da reforma). */
+                    <button onClick={() => void abrirDanfeA4()} disabled={abrindoPdf}
+                      className="block w-full bg-emerald-600 text-white font-black py-3.5 rounded-2xl text-center text-[10px] uppercase tracking-widest active:scale-95 disabled:opacity-60">
+                      <i className={`fa-solid ${abrindoPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'} mr-1`}></i>
+                      {abrindoPdf ? 'Abrindo DANFE...' : nota.tipo === 'NFE' ? 'Abrir DANFE A4' : 'Abrir DANFE'}
+                    </button>
                   )}
                   {/* BLOCO 142: CANCELAR NOTA — só dentro do prazo SEFAZ; venceu = some/inativo */}
                   {podeCancelar && prazoNota && (

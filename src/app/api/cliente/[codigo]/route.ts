@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured } from '@/lib/serverSupabase';
 import { hasNotaColumns } from '@/lib/serverSchema';
+// BLOCO 278: DANFE/XML do portal do cliente saem pelo NOSSO sistema via
+// link ASSINADO (notas-compartilhar) — a NF-e sai no LEIAUTE CLÁSSICO OFICIAL
+// gerado do XML, e não mais no PDF direto da Focus (leiaute novo da reforma).
+import { createShareToken } from '@/lib/shareLinks';
 
 /**
  * GET /api/cliente/[codigo]
@@ -183,7 +187,25 @@ export async function GET(
       // Cada venda ganha "pagamentos": historico organizado dos recebimentos parciais
       sales: (salesData || []).map((s: any) => {
         const { detalhe_pagamento, ...rest } = s;
-        return { ...rest, pagamentos: parsePagamentos(detalhe_pagamento) };
+        // BLOCO 278: venda AUTORIZADA ganha links ASSINADOS (7 dias) para o
+        // DANFE e o XML pela NOSSA rota de compartilhamento — o cliente vê o
+        // leiaute clássico oficial (e os links continuam funcionando no
+        // WhatsApp). Nota sem autorização não ganha link (nada para baixar).
+        let notaPdfLink: string | null = null;
+        let notaXmlLink: string | null = null;
+        if (hasNota && s.nota_status === 'AUTORIZADA') {
+          try {
+            const t = createShareToken({ saleId: String(s.id) });
+            notaPdfLink = `/api/notas-compartilhar?token=${encodeURIComponent(t)}&tipo=pdf`;
+            notaXmlLink = `/api/notas-compartilhar?token=${encodeURIComponent(t)}&tipo=xml`;
+          } catch { /* sem link — o page cai no pdf_url da Focus */ }
+        }
+        return {
+          ...rest,
+          pagamentos: parsePagamentos(detalhe_pagamento),
+          nota_pdf_link: notaPdfLink,
+          nota_xml_link: notaXmlLink,
+        };
       }),
       products: Object.fromEntries(Object.entries(productMap).map(([k, v]) => [k, v.nome])),
       stats: {

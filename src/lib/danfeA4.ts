@@ -357,6 +357,14 @@ const FRETE_POR_CONTA: Record<string, string> = {
 };
 
 /** Chave em 11 grupos de 4 — "4326 1263 7204 4300 0177 5500 1000 0002 6316 6581 4713". */
+/** BLOCO 278 — Nº da NF-e no formato do LEIAUTE OFICIAL: 9 dígitos com pontos
+ *  de milhar, exatamente como no modelo do dono ("Nº 000.000.309"). */
+function numeroNF9(numero: string): string {
+  const dig = String(numero || '').replace(/\D/g, '');
+  const p9 = (dig || '0').padStart(9, '0').slice(-9);
+  return `${p9.slice(0, 3)}.${p9.slice(3, 6)}.${p9.slice(6, 9)}`;
+}
+
 function chaveFormatada(chave: string): string {
   return String(chave || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ').trim();
 }
@@ -456,7 +464,7 @@ ${MARCADOR_DANFE_A4}
     </td>
     <td rowspan="2" class="c">
       <span class="lbl c">NF-e</span>
-      <span class="val big">Nº. ${esc(n.numero)}</span>
+      <span class="val big">Nº ${numeroNF9(n.numero)}</span>
       <span class="val big">SÉRIE ${esc(n.serie)}</span>
     </td>
   </tr>
@@ -480,7 +488,7 @@ ${MARCADOR_DANFE_A4}
       <div style="font-weight:900;font-size:17px;letter-spacing:1px">DANFE</div>
       <div style="font-size:6.6px">DOCUMENTO AUXILIAR DA NOTA<br>FISCAL ELETRÔNICA</div>
       <div style="margin-top:5px;font-weight:700">${modo}</div>
-      <div style="margin-top:4px;font-weight:700">Nº. ${esc(n.numero)}</div>
+      <div style="margin-top:4px;font-weight:700">Nº ${numeroNF9(n.numero)}</div>
       <div style="font-weight:700">SÉRIE ${esc(n.serie)}</div>
       <div style="margin-top:4px">FOLHA 1 de 1</div>
     </td>

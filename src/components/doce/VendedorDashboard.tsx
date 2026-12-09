@@ -31,6 +31,11 @@ import LucroRotaVendedor from '@/components/doce/LucroRotaVendedor';
 // o caixa dele agora é igual ao de todos: somente pronta entrega, à vista
 // recebido na hora, DINHEIRO e PIX.
 import CaixaVendedorView from '@/components/doce/CaixaVendedorView';
+// BLOCO 270: ABA COBRANÇAS do vendedor (boletos atrasados 3+ dias para cobrar)
+import VendedorCobrancas from '@/components/doce/VendedorCobrancas';
+// BLOCO 270: RECIBO DE COMISSÃO (igual ao recibo do caixa dos vendedores) —
+// reimpressão dos recibos no Financeiro do vendedor
+import { gerarReciboComissaoHtml, abrirReciboHtml } from '@/lib/reciboHtml';
 import { isDavidVendedor } from '@/lib/equipe';
 // BLOCO 82: impressão no iPhone — instruções do Bluefy quando a Apple bloqueia o Bluetooth
 import { isIOSDevice, TEXTO_IMPRESSAO_IOS, TITULO_IMPRESSAO_IOS } from '@/lib/iosPrint';
@@ -107,7 +112,7 @@ interface VendedorDashboardProps {
 // vendedor — o portal de notas é EXCLUSIVO do login ADMIN (Painel
 // Administrativo > Portal Fiscal e /notas com PIN de admin). O vendedor não
 // tem mais card, aba ou link para o portal.
-type TabType = 'HOME' | 'ROTEIRO' | 'CARGA' | 'HISTORY' | 'FINANCE' | 'CREDIT' | 'CLIENTES' | 'WEEKLY' | 'STOCK_VIEW' | 'AVISOS' | 'ENTREGAS' | 'LUCRO_ROTA' | 'CAIXA';
+type TabType = 'HOME' | 'ROTEIRO' | 'CARGA' | 'HISTORY' | 'FINANCE' | 'CREDIT' | 'CLIENTES' | 'WEEKLY' | 'STOCK_VIEW' | 'AVISOS' | 'ENTREGAS' | 'LUCRO_ROTA' | 'CAIXA' | 'COBRANCA';
 
 // BLOCO 188: card ORDENÁVEL do ROTEIRO SEMANAL (kanban). O grip (≡) arrasta.
 // BLOCO 204 (pedido do dono): as setas ↑↓ foram REMOVIDAS — o kanban de
@@ -325,6 +330,73 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
 
   useEffect(() => { saveLocalState('v_activeTab', activeTab); }, [activeTab]);
   useEffect(() => { saveLocalState('v_selectedClient', selectedClient); }, [selectedClient]);
+
+  // ---------------------------------------------------------------------------
+  // BLOCO 270 — COBRANÇAS (badge da HOME): quantos boletos atrasados 3+ dias
+  // o vendedor tem para cobrar. Fetch leve (?visao=resumo, cache 45s no
+  // servidor) — atualiza a cada 2 min e ao voltar para a aba.
+  // ---------------------------------------------------------------------------
+  const [cobrancasCount, setCobrancasCount] = useState<number>(0);
+  useEffect(() => {
+    let vivo = true;
+    const carregaBadge = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      try {
+        const res = await fetch('/api/cobrancas-vendedor?visao=resumo', { headers: { ...authHeaders() } });
+        const d = await res.json().catch(() => null);
+        if (vivo && res.ok && d?.ok) setCobrancasCount(Number(d.qtd || 0));
+      } catch { /* badge é best-effort */ }
+    };
+    void carregaBadge();
+    const id = setInterval(carregaBadge, 120_000);
+    const aoVoltar = () => { if (document.visibilityState === 'visible') void carregaBadge(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => { vivo = false; clearInterval(id); document.removeEventListener('visibilitychange', aoVoltar); };
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // BLOCO 270 — MEUS RECIBOS DE COMISSÃO: cada pagamento liberado pelo admin
+  // gera um RECIBO numerado (igual ao recibo do caixa dos vendedores). Aqui o
+  // vendedor vê o histórico e REIMPRIME a mesma via a qualquer momento.
+  // ---------------------------------------------------------------------------
+  interface ReciboComissaoLog {
+    id: string;
+    valor: number;
+    observacao: string | null;
+    createdAt: string;
+    aceitado: boolean;
+    aceitouEm: string | null;
+    detalhe: { vendedorNome?: string; adminNome?: string; valor?: number; despesas?: number; comissoes?: Array<{ valor: number; percentual?: number | null; saleId?: string | null }> } | null;
+  }
+  const [recibosComissao, setRecibosComissao] = useState<ReciboComissaoLog[]>([]);
+  const [recibosLoading, setRecibosLoading] = useState(false);
+  useEffect(() => {
+    if (activeTab !== 'FINANCE') return;
+    let vivo = true;
+    setRecibosLoading(true);
+    (async () => {
+      try {
+        const res = await fetch('/api/comissoes?recibos=1', { headers: { ...authHeaders() } });
+        const d = await res.json().catch(() => null);
+        if (vivo && res.ok && d?.ok) setRecibosComissao(d.recibos || []);
+      } catch { /* histórico é best-effort */ }
+      finally { if (vivo) setRecibosLoading(false); }
+    })();
+    return () => { vivo = false; };
+  }, [activeTab]);
+
+  const reimprimirRecibo = (l: ReciboComissaoLog) => {
+    abrirReciboHtml(gerarReciboComissaoHtml({
+      numero: l.id,
+      data: l.createdAt,
+      vendedorNome: l.detalhe?.vendedorNome || user?.nome || 'Vendedor',
+      adminNome: l.detalhe?.adminNome || 'Admin',
+      valor: l.valor,
+      despesas: l.detalhe?.despesas,
+      comissoes: l.detalhe?.comissoes,
+      obs: l.observacao,
+    }));
+  };
   // BLOCO 268: o modo do atendimento grava junto com o cliente — refresh
   // reabre o PDV no MESMO modo (pré-venda continua pré-venda, com carrinho).
   useEffect(() => { saveLocalState('v_modoAtendimento', modoAtendimento); }, [modoAtendimento]);
@@ -1537,6 +1609,9 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
           {/* BLOCO 118.3 (regra do dono): CAIXA EXCLUSIVO do David (R5) — os demais vendedores recebem comissao e NAO tem caixa */}
           {podeVerCaixa(user) && <MenuCard icon="fa-cash-register" title="Caixa" tab="CAIXA" color="bg-gray-100 text-gray-700" />}
           <MenuCard icon="fa-file-invoice-dollar" title="Contas a Receber" tab="CREDIT" color="bg-rose-50 text-rose-600" />
+          {/* BLOCO 270 (regra do dono): quem cobra boleto atrasado é o vendedor
+              que fez a venda — 3 dias após o vencimento aparece aqui */}
+          <MenuCard icon="fa-bullhorn" title="Cobranças" tab="COBRANCA" color="bg-amber-50 text-amber-600" badge={cobrancasCount > 0 ? cobrancasCount : false} />
           <MenuCard icon="fa-users" title="Clientes" tab="CLIENTES" color="bg-green-50 text-green-600" />
           <MenuCard icon="fa-calendar-days" title="Roteiro Semanal" tab="WEEKLY" color="bg-indigo-50 text-indigo-600" />
           <MenuCard icon="fa-boxes-stacked" title="Estoque" tab="STOCK_VIEW" color="bg-yellow-50 text-yellow-600" />
@@ -2079,6 +2154,37 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
               <i className="fa-solid fa-circle-check text-emerald-400 text-3xl opacity-30"></i>
            </div>
 
+           {/* BLOCO 270 — MEUS RECIBOS DE COMISSÃO (reimpressão da MESMA via) */}
+           <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
+                 <p className="text-[9px] font-black text-gray-700 uppercase"><i className="fa-solid fa-file-signature mr-1.5 text-gray-400"></i>Meus recibos de comissão</p>
+                 <span className="text-[8px] font-bold text-gray-300 uppercase">toque = reimprimir</span>
+              </div>
+              {recibosLoading ? (
+                 <p className="p-6 text-center text-[9px] font-black uppercase text-gray-400 tracking-widest">Carregando recibos...</p>
+              ) : recibosComissao.length === 0 ? (
+                 <p className="p-6 text-center text-[9px] font-black uppercase text-gray-300 tracking-widest">Nenhum recibo ainda — o recibo abre sozinho quando o admin paga a comissão</p>
+              ) : (
+                 <ul className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+                    {recibosComissao.map((l) => (
+                       <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+                          <button onClick={() => reimprimirRecibo(l)} className="flex-1 min-w-0 text-left">
+                             <p className="text-[10px] font-black text-gray-800 uppercase">
+                                Recibo nº {String(l.id).replace(/\D/g, '').slice(0, 6).padStart(6, '0') || '——'} · <span className="tabular-nums">R$ {l.valor.toFixed(2)}</span>
+                             </p>
+                             <p className="text-[8px] text-gray-400 font-bold uppercase mt-0.5">
+                                {new Date(l.createdAt).toLocaleDateString('pt-BR')} {new Date(l.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · {l.aceitado ? 'aceito pelo vendedor' : 'aguardando seu aceite'}
+                             </p>
+                          </button>
+                          <button onClick={() => reimprimirRecibo(l)} className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center active:scale-90 shrink-0" title="Reimprimir recibo">
+                             <i className="fa-solid fa-print text-gray-500 text-sm"></i>
+                          </button>
+                       </li>
+                    ))}
+                 </ul>
+              )}
+           </div>
+
            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-black text-gray-800 uppercase tracking-widest">Lançar Despesa</h3>
@@ -2157,6 +2263,13 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
           pix de pronta entrega), quem fecha é o admin, com recibo de entrega. */}
       {activeTab === 'CAIXA' && podeVerCaixa(user) && (
         <CaixaVendedorView user={user} showToast={showToast} />
+      )}
+
+      {/* BLOCO 270: COBRANÇAS do vendedor — boletos atrasados das PRÓPRIAS
+          vendas (3+ dias após o vencimento), com boleto A4, mini boleto,
+          linha digitável, pix, WhatsApp e a venda completa. */}
+      {activeTab === 'COBRANCA' && (
+        <VendedorCobrancas user={user} showToast={showToast} />
       )}
 
       {activeTab === 'CREDIT' && (

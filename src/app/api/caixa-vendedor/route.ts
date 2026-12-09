@@ -42,6 +42,16 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIAS_BACKFILL = 90;
 
+// BLOCO 270 (regra do dono): "o caixa dos vendedores deve ser o mesmo para
+// todos — mostra as vendas à vista no dinheiro e pix, e as vendas a prazo
+// entram automático com o boleto sendo pago ou o cheque sendo descontado".
+// As entradas de a prazo liquidado chegam como linhas origem='A_PRAZO' no
+// mesmo ledger (trigger SQL 271: boleto pago no banco, cheque descontado,
+// recebimento registrado) — o caixa continua sendo um só, com o método
+// identificando o tipo de cada entrada.
+const METODOS_CAIXA = ['DINHEIRO', 'PIX', 'BOLETO', 'CHEQUE', 'A_PRAZO'];
+const ehPrazo = (m: string) => ['BOLETO', 'CHEQUE', 'A_PRAZO'].includes(String(m || '').toUpperCase());
+
 // Colunas novas do BLOCO 246/251/252 podem ainda não existir (SQL pendente) — o
 // mesmo padrão do /api/caixa: cache por instância + fallback automático no 42703.
 let reciboIndOkCache: boolean | null = null;
@@ -228,8 +238,89 @@ async function backfillVendedor(supabase: any, vid: string, nome: string): Promi
 }
 
 // ---------------------------------------------------------------------------
+// BLOCO 270 — BACKFILL DO A PRAZO LIQUIDADO (regra do dono: vendas a prazo
+// entram no caixa do vendedor automaticamente quando o boleto é pago ou o
+// cheque é descontado). O trigger SQL 271 grava a partir do deploy; este
+// backfill cobre o histórico dos últimos 90 dias: vendas A_PRAZO com
+// valor_pago > 0 que ainda NÃO têm linha origem 'A_PRAZO' no ledger.
+// Idempotente: por venda inteira (tem linha A_PRAZO => pula).
+// ---------------------------------------------------------------------------
+async function backfillPrazoVendedor(supabase: any, vid: string, nome: string): Promise<void> {
+  try {
+    const desde90 = new Date(Date.now() - DIAS_BACKFILL * 24 * 3600 * 1000).toISOString();
+    const pega = (comBaixaEm: boolean) => supabase
+      .from('sales')
+      .select(`id, data_venda, client_id, valor_total, valor_pago, metodo_pagamento, status_pagamento, baixa_origem, detalhe_pagamento${comBaixaEm ? ', baixa_em' : ''}`)
+      .eq('vendedor_id', vid)
+      .eq('metodo_pagamento', 'A_PRAZO')
+      .gte('data_venda', desde90)
+      .order('data_venda', { ascending: false })
+      .limit(400);
+    let resS = await pega(true);
+    if (resS.error && /baixa_em/i.test(String(resS.error.message || ''))) resS = await pega(false);
+    if (resS.error) return;
+    const sales = (resS.data || []) as any[];
+    // Só venda que recebeu dinheiro de verdade (parcial ou quitada)
+    const util = sales.filter((s) => Number(s.valor_pago || 0) > 0.005);
+    if (util.length === 0) return;
+
+    // Venda que já tem linha A_PRAZO no ledger (do trigger ou de rodada
+    // anterior do backfill) fica fora — nada duplica
+    const ids = util.map((s) => String(s.id));
+    const { data: jaTem } = await supabase
+      .from('caixa_pagamentos')
+      .select('sale_id')
+      .eq('origem', 'A_PRAZO')
+      .in('sale_id', ids)
+      .limit(2000);
+    const temLinha = new Set((jaTem || []).map((l: any) => String(l.sale_id)));
+    const faltantes = util.filter((s) => !temLinha.has(String(s.id)));
+    if (faltantes.length === 0) return;
+
+    const clientIds = [...new Set(faltantes.map((s) => String(s.client_id || '')).filter(Boolean))];
+    const nomes = new Map<string, string>();
+    if (clientIds.length > 0) {
+      const { data: cl } = await supabase.from('clients').select('id, nome_fantasia').in('id', clientIds);
+      for (const c of cl || []) nomes.set(String(c.id), String(c.nome_fantasia || ''));
+    }
+
+    const linhas = faltantes.map((s) => {
+      const origemBaixa = String(s.baixa_origem || '').toUpperCase();
+      const det = String(s.detalhe_pagamento || '').toUpperCase();
+      const sufixo = det.split('|').pop() || '';
+      let metodo = 'A_PRAZO';
+      if (['WEBHOOK_INTER', 'CRON_INTER'].includes(origemBaixa) || sufixo.includes('RECEBIDO (INTER)') || sufixo.includes('BAIXA AUTOMATICA') || sufixo.includes('(BOLETO)')) metodo = 'BOLETO';
+      else if (sufixo.includes('CHEQUE')) metodo = 'CHEQUE';
+      const detalheTxt = metodo === 'BOLETO'
+        ? 'Venda a prazo liquidada — boleto pago no banco (backfill 270)'
+        : metodo === 'CHEQUE'
+          ? 'Venda a prazo liquidada — cheque descontado (backfill 270)'
+          : 'Venda a prazo liquidada — recebimento registrado (backfill 270)';
+      return {
+        criado_em: (s as any).baixa_em || s.data_venda,
+        origem: 'A_PRAZO',
+        metodo,
+        valor: round2(Number(s.valor_pago || 0)),
+        sale_id: String(s.id),
+        cliente: nomes.get(String(s.client_id || '')) || null,
+        vendedor: nome,
+        vendedor_id: vid,
+        detalhe: detalheTxt,
+        usuario_nome: 'BACKFILL bloco 270',
+        pago_em: (s as any).baixa_em || s.data_venda,
+      };
+    });
+    await supabase.from('caixa_pagamentos').insert(linhas);
+  } catch {
+    // best-effort: nunca quebra o GET/FECHAR por causa do backfill
+  }
+}
+
+// ---------------------------------------------------------------------------
 // VISÃO LISTA (?visao=lista, gestor): totais ABERTOS por vendedor em 1 query
-// leve no ledger (4 colunas) — alimenta os cards do filtro de vendedores.
+// leve no ledger — alimenta os cards do filtro de vendedores.
+// BLOCO 270: cards mostram À VISTA + A PRAZO LIQUIDADO (mesmo caixa para
+// todos — boleto pago/cheque descontado entram automaticamente).
 // ---------------------------------------------------------------------------
 async function visaoLista(supabase: any): Promise<any> {
   const vendedores = await carregarVendedores(supabase);
@@ -240,7 +331,7 @@ async function visaoLista(supabase: any): Promise<any> {
       .from('caixa_pagamentos')
       .select(porId ? 'vendedor_id, vendedor, metodo, valor' : 'vendedor, metodo, valor')
       .is('fechamento_id', null)
-      .in('metodo', ['DINHEIRO', 'PIX']);
+      .in('metodo', METODOS_CAIXA);
     if (comExcluido) x = x.eq('excluido', false);
     return x.limit(5000);
   };
@@ -255,7 +346,7 @@ async function visaoLista(supabase: any): Promise<any> {
   }
   // Tabela pode nem existir ainda (SQL 118 pendente) — devolve zeros.
   const idPorNome = new Map(vendedores.map((v: any) => [String(v.nome || '').trim().toLowerCase(), String(v.id)]));
-  const acc = new Map<string, { dinheiro: number; pix: number; qtde: number }>();
+  const acc = new Map<string, { dinheiro: number; pix: number; prazo: number; qtde: number }>();
   for (const l of linhas || []) {
     let vid = (l as any).vendedor_id ? String((l as any).vendedor_id) : '';
     if (!vid && l.vendedor) {
@@ -264,24 +355,27 @@ async function visaoLista(supabase: any): Promise<any> {
     } else if (!vid) {
       continue;
     }
-    const a = acc.get(vid) || { dinheiro: 0, pix: 0, qtde: 0 };
+    const a = acc.get(vid) || { dinheiro: 0, pix: 0, prazo: 0, qtde: 0 };
     const v = Number(l.valor || 0);
     const m = String(l.metodo || '').toUpperCase();
     if (m === 'DINHEIRO') a.dinheiro += v;
     else if (m === 'PIX') a.pix += v;
+    else if (ehPrazo(m)) a.prazo += v;
     else continue;
     a.qtde += 1;
     acc.set(vid, a);
   }
   const lista = vendedores.map((v: any) => {
-    const a = acc.get(String(v.id)) || { dinheiro: 0, pix: 0, qtde: 0 };
+    const a = acc.get(String(v.id)) || { dinheiro: 0, pix: 0, prazo: 0, qtde: 0 };
     const dinheiro = round2(a.dinheiro);
     const pix = round2(a.pix);
+    const prazo = round2(a.prazo);
     return {
       ...v,
       abertoDinheiro: dinheiro,
       abertoPix: pix,
-      abertoTotal: round2(dinheiro + pix),
+      abertoPrazo: prazo,
+      abertoTotal: round2(dinheiro + pix + prazo),
       qtdeAberta: a.qtde,
     };
   });
@@ -290,10 +384,11 @@ async function visaoLista(supabase: any): Promise<any> {
 
 // ---------------------------------------------------------------------------
 // BLOCO 267: LEDGER ABERTO do vendedor em UM lugar (GET e FECHAR usam o mesmo
-// filtro) — SOMENTE à vista recebido na hora (Dinheiro/Pix, BLOCO 252), com
-// fallbacks de colunas em cadeia: excluido (SQL 267) -> recibo_numero ->
-// vendedor_id (só pelo nome). Excluídos (excluido=true) NÃO entram na lista
-// nem nos totais — é o que faz a exclusão DESCONTAR do caixa.
+// filtro) — à vista recebido na hora (Dinheiro/Pix, BLOCO 252) + A PRAZO
+// LIQUIDADO (boleto pago/cheque descontado, BLOCO 270), com fallbacks de
+// colunas em cadeia: excluido (SQL 267) -> recibo_numero -> vendedor_id (só
+// pelo nome). Excluídos (excluido=true) NÃO entram na lista nem nos totais —
+// é o que faz a exclusão DESCONTAR do caixa.
 // ---------------------------------------------------------------------------
 async function buscaLedgerVendedor(
   supabase: any,
@@ -309,7 +404,7 @@ async function buscaLedgerVendedor(
       .from('caixa_pagamentos')
       .select(sel)
       .is('fechamento_id', null)
-      .in('metodo', ['DINHEIRO', 'PIX']);
+      .in('metodo', METODOS_CAIXA); // BLOCO 270: à vista + a prazo liquidado
     if (comExcluido) q = q.eq('excluido', false); // BLOCO 267: excluído não conta
     if (comVid) q = q.or(filtroVendedor(vid, vnome));
     else q = q.eq('vendedor', vnome);
@@ -389,6 +484,8 @@ export async function GET(req: NextRequest) {
 
     // Rede de segurança: garante ledger completo do vendedor (idempotente)
     await backfillVendedor(supabase, vid, vnome);
+    // BLOCO 270: histórico do A PRAZO liquidado (boleto pago/cheque descontado)
+    await backfillPrazoVendedor(supabase, vid, vnome);
 
     // ------------------------------------------------------------------
     // LEDGER ABERTO do vendedor: SOMENTE à vista recebido na hora
@@ -403,16 +500,20 @@ export async function GET(req: NextRequest) {
 
     const pags = (vistaRes.data || []) as any[];
 
-    const totais = { dinheiro: 0, pix: 0, total: 0 };
+    // BLOCO 270: à vista (DINHEIRO/PIX) + A PRAZO LIQUIDADO (BOLETO/CHEQUE/
+    // A_PRAZO) — o mesmo caixa para todos, com o total somando tudo.
+    const totais = { dinheiro: 0, pix: 0, prazo: 0, total: 0 };
     for (const p of pags) {
       const v = Number(p.valor || 0);
       const m = String(p.metodo || '').toUpperCase();
       if (m === 'DINHEIRO') totais.dinheiro += v;
       else if (m === 'PIX') totais.pix += v;
+      else if (ehPrazo(m)) totais.prazo += v;
     }
     totais.dinheiro = round2(totais.dinheiro);
     totais.pix = round2(totais.pix);
-    totais.total = round2(totais.dinheiro + totais.pix);
+    totais.prazo = round2(totais.prazo);
+    totais.total = round2(totais.dinheiro + totais.pix + totais.prazo);
 
     // Janela do caixa: último fechamento DO VENDEDOR
     let desdeISO: string | null = null;
@@ -447,6 +548,9 @@ export async function GET(req: NextRequest) {
             dinheiro: Number(f.total_dinheiro || 0),
             pix: Number(f.total_pix || 0),
             deposito: Number(f.total_deposito || 0),
+            // BLOCO 270: a prazo liquidado do fechamento (derivado do geral,
+            // a tabela não tem coluna própria)
+            prazo: round2(Number(f.total_geral || 0) - Number(f.total_dinheiro || 0) - Number(f.total_pix || 0) - Number(f.total_deposito || 0)),
             total: Number(f.total_geral || 0),
           },
           qtdePagamentos: Number(f.qtde_pagamentos || 0),
@@ -598,6 +702,7 @@ export async function POST(req: NextRequest) {
 
       // Backfill ANTES de fechar: o snapshot precisa bater com o real
       await backfillVendedor(supabase, vid, vnome);
+      await backfillPrazoVendedor(supabase, vid, vnome); // BLOCO 270
 
       // BLOCO 267: mesma leitura do GET (mesmos fallbacks, excluido=false —
       // o excluído não entra no fechamento).
@@ -605,16 +710,19 @@ export async function POST(req: NextRequest) {
       if (rowsErr) throw rowsErr;
 
       const trava = ((rows || []) as any[]);
-      const totais = { dinheiro: 0, pix: 0, total: 0 };
+      // BLOCO 270: fechamento soma à vista + a prazo liquidado (mesmo caixa)
+      const totais = { dinheiro: 0, pix: 0, prazo: 0, total: 0 };
       for (const p of trava) {
         const v = Number(p.valor || 0);
         const m = String(p.metodo || '').toUpperCase();
         if (m === 'DINHEIRO') totais.dinheiro += v;
         else if (m === 'PIX') totais.pix += v;
+        else if (ehPrazo(m)) totais.prazo += v;
       }
       totais.dinheiro = round2(totais.dinheiro);
       totais.pix = round2(totais.pix);
-      totais.total = round2(totais.dinheiro + totais.pix);
+      totais.prazo = round2(totais.prazo);
+      totais.total = round2(totais.dinheiro + totais.pix + totais.prazo);
 
       let nomeAdmin: string | null = null;
       if (session.sub && !/^ADMIN$/.test(session.sub)) {
@@ -678,7 +786,7 @@ export async function POST(req: NextRequest) {
           .from('caixa_pagamentos')
           .update({ fechamento_id: fech.id })
           .is('fechamento_id', null)
-          .in('metodo', ['DINHEIRO', 'PIX']);
+          .in('metodo', METODOS_CAIXA); // BLOCO 270: trava à vista + a prazo liquidado
         if (comExcluido) q = q.eq('excluido', false);
         if (comVid) q = q.or(filtroVendedor(vid, vnome));
         else q = q.eq('vendedor', vnome);
@@ -730,6 +838,7 @@ export async function POST(req: NextRequest) {
           janelaInicio: (fech as any).janela_inicio || janelaInicio || null,
           dinheiro: totais.dinheiro,
           pix: totais.pix,
+          prazo: totais.prazo,
           total: totais.total,
           fechadoPorNome: nomeAdmin,
         },

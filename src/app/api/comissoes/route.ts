@@ -28,6 +28,11 @@ import { isDavidNome } from '@/lib/equipe';
  *   pela tela do vendedor; admin pode consultar qualquer um.
  *   Resposta inclui liberadoPendente = valor liberado pelo admin e ainda sem
  *   recibo do vendedor (o que aparece no botão "DAR RECIBO").
+ *
+ * GET ?recibos=1&vendedorId=... -> RECIBOS de pagamento de comissão (BLOCO
+ *   270): lista dos logs (commission_payment_logs) com snapshot do detalhe
+ *   (SQL 271) para reimprimir o recibo — admin vê de qualquer vendedor;
+ *   vendedor vê só os próprios.
  */
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
@@ -83,9 +88,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Comissões DISPONIVEL do vendedor, mais antigas primeiro (FIFO)
+    // BLOCO 270: sale_id/percentual entram para o RECIBO (comprovante igual
+    // ao recibo do caixa dos vendedores).
     const { data: rows, error: rowsErr } = await supabase
       .from('commissions')
-      .select('id, valor_comissao, valor_pago, created_at')
+      .select('id, sale_id, valor_base, percentual, valor_comissao, valor_pago, created_at')
       .eq('seller_id', vendedorId)
       .eq('status', 'DISPONIVEL')
       .order('created_at', { ascending: true });
@@ -126,7 +133,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Consome comissões (FIFO): o pagamento + as despesas descem nas rows
+    // BLOCO 270: coleta o DETALHE de cada comissão consumida para o recibo.
     let aConsumir = round2(valor + despesas);
+    const consumidas270: Array<{ id: string; saleId: string | null; percentual: number | null; valorComissao: number; uso: number; quitou: boolean }> = [];
     for (const r of rows || []) {
       if (aConsumir <= 0.005) break;
       const saldo = comSaldo(r);
@@ -139,6 +148,14 @@ export async function POST(req: NextRequest) {
       const { error: uErr } = await supabase.from('commissions').update(upd).eq('id', r.id);
       if (uErr) throw uErr;
       aConsumir = round2(aConsumir - uso);
+      consumidas270.push({
+        id: String(r.id),
+        saleId: (r as any).sale_id ? String((r as any).sale_id) : null,
+        percentual: (r as any).percentual != null ? Number((r as any).percentual) : null,
+        valorComissao: Number(r.valor_comissao || 0),
+        uso: round2(uso),
+        quitou,
+      });
     }
 
     // Histórico do repasse (liberação). aceitado=false = aguardando o recibo
@@ -153,14 +170,59 @@ export async function POST(req: NextRequest) {
       created_at: new Date().toISOString(),
       aceitado: false,
     };
-    let { error: logErr } = await supabase.from('commission_payment_logs').insert(logPayload);
-    if (logErr && (logErr.code === '42703' || logErr.code === 'PGRST204' || /aceitado/i.test(String(logErr.message || '')))) {
-      const semAceite = { ...logPayload };
-      delete semAceite.aceitado;
-      delete semAceite.aceite_em;
-      ({ error: logErr } = await supabase.from('commission_payment_logs').insert(semAceite));
+    // BLOCO 270 (recibo igual ao do caixa dos vendedores): snapshot completo
+    // do pagamento (comissões consumidas + despesas + quem pagou) no coluna
+    // detalhe jsonb (SQL 271). Coluna ausente = grava sem (recibo simplificado
+    // na reimpressão, mas o recibo NA HORA é sempre completo).
+    const nomeVendedor270 = String((vendedorRow118 as any)?.nome || '');
+    let nomeAdmin270: string | null = null;
+    try {
+      if (session.sub && !/^ADMIN$/.test(session.sub)) {
+        const { data: ua270 } = await supabase.from('app_users').select('nome').eq('id', session.sub).limit(1).maybeSingle();
+        nomeAdmin270 = (ua270 as any)?.nome || null;
+      }
+    } catch { /* segue como Admin */ }
+    logPayload.detalhe = {
+      vendedorNome: nomeVendedor270,
+      adminNome: nomeAdmin270 || 'Admin',
+      valor: round2(valor),
+      despesas,
+      comissoes: consumidas270.map((c) => ({ valor: c.uso, percentual: c.percentual, saleId: c.saleId })),
+    };
+    let logRow: any = null;
+    const insLog = async (payload: any) => {
+      const r = await supabase.from('commission_payment_logs').insert(payload).select('id').single();
+      return r;
+    };
+    const r1Log = await insLog(logPayload);
+    if (r1Log.error && (r1Log.error.code === '42703' || r1Log.error.code === 'PGRST204' || /aceitado|detalhe/i.test(String(r1Log.error.message || '')))) {
+      // SQL 15/271 pendente: grava sem as colunas novas (o recibo NA HORA
+      // continua completo — ele é montado com os dados desta resposta).
+      const semExtras = { ...logPayload };
+      delete semExtras.detalhe;
+      delete semExtras.aceitado;
+      delete semExtras.aceite_em;
+      const r2Log = await insLog(semExtras);
+      if (r2Log.error) throw r2Log.error;
+      logRow = r2Log.data;
+    } else if (r1Log.error) {
+      throw r1Log.error;
+    } else {
+      logRow = r1Log.data;
     }
-    if (logErr) throw logErr;
+
+    // BLOCO 270 — RECIBO DE PAGAMENTO DE COMISSÃO (igual ao recibo do caixa
+    // dos vendedores): número = id do log (reimpressão é sempre a MESMA via).
+    const recibo270 = {
+      numero: String(logRow?.id || ''),
+      data: new Date().toISOString(),
+      vendedorNome: nomeVendedor270,
+      adminNome: nomeAdmin270 || 'Admin',
+      valor: round2(valor),
+      despesas,
+      comissoes: consumidas270.map((c) => ({ valor: c.uso, percentual: c.percentual, saleId: c.saleId })),
+      obs,
+    };
 
     // Aviso ao vendedor: liberou -> vendedor precisa DAR O RECIBO no app
     try {
@@ -175,7 +237,7 @@ export async function POST(req: NextRequest) {
       });
     } catch { /* aviso nunca trava o pagamento */ }
 
-    return NextResponse.json({ ok: true, pago: valor, despesas, saldoAntes: saldoTotal });
+    return NextResponse.json({ ok: true, pago: valor, despesas, saldoAntes: saldoTotal, recibo: recibo270 });
   } catch (e: any) {
     console.error('[api/comissoes][POST] erro:', e?.message);
     return NextResponse.json({ ok: false, error: 'Erro interno. Tente novamente.' }, { status: 500 });
@@ -193,6 +255,34 @@ export async function GET(req: NextRequest) {
 
   try {
     const url = new URL(req.url);
+    // BLOCO 270 — RECIBOS de pagamento de comissão (reimpressão pelo vendedor
+    // e pelo admin; o recibo na hora abre pelo PAGAR).
+    if (url.searchParams.get('recibos') === '1') {
+      const alvoRec = String(url.searchParams.get('vendedorId') || session.sub);
+      if (session.perfil === 'VENDEDOR' && alvoRec !== session.sub) {
+        return NextResponse.json({ ok: false, error: 'Acesso restrito.' }, { status: 403 });
+      }
+      const selRec = 'id, valor_pago, observacao, created_at, aceitado, aceite_em, detalhe';
+      const pegaRec = (comDetalhe: boolean) => supabase
+        .from('commission_payment_logs')
+        .select(comDetalhe ? selRec : selRec.replace(', detalhe', ''))
+        .eq('seller_id', alvoRec)
+        .order('created_at', { ascending: false })
+        .limit(60);
+      let rRec = await pegaRec(true);
+      if (rRec.error && /detalhe/i.test(String(rRec.error.message || ''))) rRec = await pegaRec(false);
+      if (rRec.error) throw rRec.error;
+      const recibos = ((rRec.data || []) as any[]).map((l) => ({
+        id: String(l.id),
+        valor: Number(l.valor_pago || 0),
+        observacao: l.observacao || null,
+        createdAt: l.created_at,
+        aceitado: l.aceitado === true,
+        aceitouEm: l.aceite_em || null,
+        detalhe: l.detalhe && typeof l.detalhe === 'object' ? l.detalhe : null,
+      }));
+      return NextResponse.json({ ok: true, recibos });
+    }
     if (url.searchParams.get('saldo') !== '1') {
       return NextResponse.json({ error: 'Parametro desconhecido.' }, { status: 400 });
     }

@@ -1051,6 +1051,9 @@ const App: React.FC = () => {
   };
 
   // BLOCO 14: acerto de comissao via API (FIFO no servidor — saldo sempre certo)
+  // BLOCO 270: a resposta traz o RECIBO DE PAGAMENTO DE COMISSÃO (igual ao
+  // recibo do caixa dos vendedores) — abre na hora para o admin imprimir/
+  // compartilhar, e fica reimprimível no vendedor (Financeiro > Meus recibos).
   const payCommission = async (vId: string, amount: number, type: 'TOTAL' | 'PARCIAL', adminId: string) => {
     try {
       const { authHeaders } = await import('@/services/userService');
@@ -1064,7 +1067,16 @@ const App: React.FC = () => {
         setAdminNotification(String(d?.error || 'Nao foi possivel registrar o pagamento.'));
         return;
       }
-      setAdminNotification(`Comissão de R$ ${amount.toFixed(2)} liberada! O vendedor recebe o aviso e confirma com o RECIBO no app dele.`);
+      // RECIBO abre sozinho (mesma estética do recibo do caixa dos vendedores)
+      if (d.recibo?.numero) {
+        try {
+          const { gerarReciboComissaoHtml, abrirReciboHtml } = await import('@/lib/reciboHtml');
+          abrirReciboHtml(gerarReciboComissaoHtml(d.recibo));
+        } catch { /* recibo é best-effort: o pagamento já foi gravado */ }
+        setAdminNotification(`Comissão de R$ ${Number(d.pago || amount).toFixed(2)} liberada — RECIBO Nº ${String(d.recibo.numero).slice(0, 6).padStart(6, '0')} aberto para imprimir. O vendedor confirma o recebimento no app dele.`);
+      } else {
+        setAdminNotification(`Comissão de R$ ${amount.toFixed(2)} liberada! O vendedor recebe o aviso e confirma com o RECIBO no app dele.`);
+      }
       fetchTransactionalData();
     } catch {
       setAdminNotification('Sem conexao para registrar o pagamento.');

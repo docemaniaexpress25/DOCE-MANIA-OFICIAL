@@ -3,9 +3,10 @@ import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/s
 import { sessionFromRequest } from '@/lib/session';
 import { comissaoPvDeItens } from '@/lib/comissaoPv';
 import { hasModoVendaColumn, hasSalesBoletosTable } from '@/lib/serverSchema';
-// BLOCO 276 (regra do dono): a reserva da pré-venda fica no kardex (origem
-// PRE_VENDA) — a baixa acontece NO ATO da finalização e é rastreada.
-import { kardexLog } from '@/lib/kardexLog';
+// BLOCO 281 (regra do dono): a reserva do estoque central acontece NA HORA da
+// finalização da pré-venda (não na entrega) — helper único estoqueReserva.ts
+// (RPC atômico do SQL 276 + fallback JS CAS), compartilhado com o portal.
+import { reservarEstoquePreVenda } from '@/lib/estoqueReserva';
 
 /**
  * POST /api/pre-venda/venda
@@ -158,7 +159,7 @@ export async function POST(req: NextRequest) {
         const m = new Map<string, string>();
         for (const r of rows) {
           const k = `${String(r.product_id)}|${Number(r.quantidade)}|${Number(r.preco_venda)}`;
-          m.set(k, String((m.get(k) || 0) + 1));
+          m.set(k, String(Number(m.get(k) || 0) + 1));
         }
         return m;
       };
@@ -376,50 +377,20 @@ export async function POST(req: NextRequest) {
       }
       if (isFinite(prev) && prev > 0) comissaoPrevista = prev;
 
-      // RESERVA: guarda o guard ANTES da baixa (se a baixa falhar, a entrega
-      // ainda tem o RPC de plano B — mesmo comportamento de hoje).
-      const { error: markErr } = await supabase.from('sales').update({ estoque_baixado: true }).eq('id', sale.id);
-      if (!markErr) {
-        const reservas = new Map<string, number>();
-        for (const i of itens) reservas.set(i.produtoId, (reservas.get(i.produtoId) || 0) + i.quantidade);
-        await Promise.all([...reservas].map(async ([pid, qtd]) => {
-          const p = map[pid];
-          if (!p) return;
-          // -----------------------------------------------------------
-          // BLOCO 212 (read-modify-write perdia reserva): dois vendedores
-          // registrando o MESMO produto ao mesmo tempo liam o mesmo saldo e
-          // gravavam `lido - qtd` — uma reserva se perdia (oversell
-          // silencioso). Agora é CAS: grava CONDICIONAL ao saldo lido
-          // (.eq('estoque_principal', atual)); se outro request mudou o
-          // saldo no meio, re-le e tenta de novo (3x). NUNCA bloqueia a
-          // venda: após 3 tentativas grava best-effort (comportamento de
-          // antes), pois a venda por encomenda existe.
-          // -----------------------------------------------------------
-          let atual = Number(p.estoque_principal) || 0;
-          for (let tent = 0; tent < 3; tent++) {
-            const { data: ganhou } = await supabase.from('products').update({
-              estoque_principal: Math.round((atual - qtd) * 10000) / 10000,
-            })
-              .eq('id', pid)
-              .eq('estoque_principal', atual)
-              .select('id');
-            if (ganhou && (ganhou as unknown[]).length > 0) {
-              // BLOCO 276: reserva (baixa do casa) registrada no kardex no ato
-              await kardexLog(supabase, [{ produtoId: pid, tipo: 'SAIDA', origem: 'PRE_VENDA', quantidade: qtd, referencia: `venda ${String(sale.id).slice(0, 8)}` }]);
-              return;
-            }
-            const { data: re } = await supabase.from('products').select('estoque_principal').eq('id', pid).maybeSingle();
-            atual = Number((re as Record<string, unknown> | null)?.estoque_principal) || 0;
-          }
-          await supabase.from('products').update({ estoque_principal: Math.round((atual - qtd) * 10000) / 10000 }).eq('id', pid);
-          // BLOCO 276: reserva best-effort (concorrência) também fica no kardex
-          await kardexLog(supabase, [{ produtoId: pid, tipo: 'SAIDA', origem: 'PRE_VENDA', quantidade: qtd, referencia: `venda ${String(sale.id).slice(0, 8)} (concorrência)` }]);
-          console.warn('[api/pre-venda/venda] reserva por CAS falhou 3x (concorrencia) — gravada best-effort:', pid);
-        }));
+      // -------------------------------------------------------------
+      // BLOCO 281 — RESERVA DO ESTOQUE CENTRAL NA FINALIZAÇÃO (regra do
+      // dono: "vendeu na pré venda já desconta do estoque central — na hora
+      // que finaliza, não na hora que entrega"). Helper ÚNICO: primeiro o
+      // RPC ATÔMICO reservar_estoque_venda (SQL 276) — lê os sale_items da
+      // venda direto do banco, sem depender de leitura prévia (o caminho
+      // antigo pulava a reserva inteira se a leitura de products falhava);
+      // sem o RPC, fallback JS marca o guard e subtrai por CAS + kardex.
+      // -------------------------------------------------------------
+      const rRes = await reservarEstoquePreVenda(supabase, String(sale.id), itens);
+      if (!rRes.ok) {
+        console.error('[api/pre-venda/venda] reserva NAO aplicada:', rRes.motivo);
       } else {
-        // Guard falhou (rede/coluna): NAO reserva — a entrega faz a baixa
-        // como sempre fez (degradacao graciosa, zero risco de sumir estoque).
-        console.error('[api/pre-venda/venda] reserva NAO aplicada (marcacao falhou):', markErr.message);
+        console.log(`[api/pre-venda/venda] estoque central reservado na finalizacao (via ${rRes.via}) — venda ${String(sale.id).slice(0, 8)}`);
       }
     } catch (eRes) {
       // reserva/aviso sao best-effort: nunca bloqueiam o pedido

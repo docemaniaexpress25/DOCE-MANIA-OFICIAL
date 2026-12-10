@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceClient, isServerSupabaseConfigured, devBridge } from '@/lib/serverSupabase';
 import { sendPushToAll } from '@/lib/pushSender';
+// BLOCO 281 (regra do dono): o pedido do portal é PRÉ-VENDA — RESERVA o estoque
+// central NA HORA do pedido (não na entrega), igual ao vendedor no PDV.
+import { reservarEstoquePreVenda } from '@/lib/estoqueReserva';
 
 /**
  * POST /api/cliente/[codigo]/pedido
@@ -9,7 +12,11 @@ import { sendPushToAll } from '@/lib/pushSender';
  *
  * - tipo_venda='PRE_VENDA', entrega_status='PENDENTE', status_pagamento='PENDENTE'
  *   -> cai direto na FILA (separacao do secretario + entregas do entregador),
- *      igual aos pedidos dos vendedores. NAO baixa estoque aqui (baixa na entrega).
+ *      igual aos pedidos dos vendedores.
+ * - BLOCO 281 (regra do dono: "vendeu na pré venda já desconta do estoque
+ *   central — na hora que finaliza, não na hora que entrega"): RESERVA o
+ *   estoque central NA HORA do pedido (RPC atômico do SQL 276 + fallback JS
+ *   CAS + kardex PRE_VENDA). A entrega NAO baixa de novo (guard estoque_baixado).
  * - preco = tabela do estoque central (products.preco_venda) — o cliente nao
  *   manda preco, evita bagunca.
  * - vendedor_id = vendedor ATIVO da ROTA do cliente (a carteira segue a rota);
@@ -219,6 +226,27 @@ export async function POST(
       console.error('[api/cliente/pedido] insert sale_items falhou:', itemsErr.code, itemsErr.message);
       await supabase.from('sales').delete().eq('id', sale.id);
       return NextResponse.json({ ok: false, error: 'Nao foi possivel gravar os itens. Tente de novo.' }, { status: 500 });
+    }
+
+    // ---------------------------------------------------------------
+    // BLOCO 281 (regra do dono): RESERVA do estoque central NA HORA do
+    // pedido — o pedido do portal é PRÉ-VENDA e a regra é uma só: vendeu
+    // (o cliente mandou o pedido), desconta do estoque central no ato.
+    // Sem isso o portal gerava "estoque virtual": o saldo só saía na
+    // entrega e as próximas pré-vendas vendiam além do que existia.
+    // RPC atômico reservar_estoque_venda (SQL 276) + fallback JS CAS;
+    // a entrega fica NO-OP pelo guard estoque_baixado. Best-effort: se a
+    // reserva falhar, a entrega baixa como sempre fez (nunca sem baixa).
+    // ---------------------------------------------------------------
+    try {
+      const rRes = await reservarEstoquePreVenda(supabase, String(sale.id), itensOk.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade })));
+      if (!rRes.ok) {
+        console.error('[api/cliente/pedido] reserva NAO aplicada:', rRes.motivo);
+      } else {
+        console.log(`[api/cliente/pedido] estoque central reservado na finalizacao (via ${rRes.via}) — pedido ${String(sale.id).slice(0, 8)}`);
+      }
+    } catch (eRes) {
+      console.error('[api/cliente/pedido] reserva de estoque falhou:', (eRes as any)?.message);
     }
 
     // 7. Aviso para a empresa (push de todos os dispositivos)

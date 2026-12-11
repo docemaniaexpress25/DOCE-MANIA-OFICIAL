@@ -93,6 +93,8 @@ interface VendedorDashboardProps {
   receivePayment: (id: string, method: ReceiveMethod, amount?: number) => void;
   deleteSale: (id: string) => void;
   aceitarCarga: (id: string) => Promise<{ ok: boolean; erro?: string }>;
+  // BLOCO 283: RECUSAR CARGA — devolve ao estoque central o que foi debitado no envio
+  cancelarCargaPendente?: (id: string) => Promise<{ ok: boolean; erro?: string; mensagem?: string }>;
   addExpense: (sellerId: string, descricao: string, valor: number) => Promise<boolean>;
   margemMinima: number;
   margemMinimaAtiva: boolean;
@@ -217,7 +219,7 @@ const shareImage = async (base64: string, fileName: string) => {
 };
 
 const VendedorDashboard: React.FC<VendedorDashboardProps> = ({ 
-  user, products = [], clients = [], allClients = [], cargas = [], cargasPendentes = [], sales = [], commissions = [], payoutLogs = [], expenses = [], messages = [], categories = [], subcategories = [], markMessageAsRead, processSale, processPreVenda, addClient, updateClient, deleteClient, receivePayment, deleteSale, aceitarCarga, addExpense, margemMinima, margemMinimaAtiva, pix1Name, pix1Code, pix2Name, pix2Code, dailyRouteState, updateDailyRoute, companyName, companyCnpj, clientOrder, setClientOrder
+  user, products = [], clients = [], allClients = [], cargas = [], cargasPendentes = [], sales = [], commissions = [], payoutLogs = [], expenses = [], messages = [], categories = [], subcategories = [], markMessageAsRead, processSale, processPreVenda, addClient, updateClient, deleteClient, receivePayment, deleteSale, aceitarCarga, cancelarCargaPendente, addExpense, margemMinima, margemMinimaAtiva, pix1Name, pix1Code, pix2Name, pix2Code, dailyRouteState, updateDailyRoute, companyName, companyCnpj, clientOrder, setClientOrder
 }) => {
   // BLOCO 186: aparelho do vendedor com a aba antiga 'NOTAS_PENDENTES'
   // persistida no localStorage cai de volta na HOME (sem tela vazia).
@@ -232,6 +234,8 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
     if (activeTab === 'CAIXA' && !podeVerCaixa(user)) setActiveTab('HOME');
   }, [activeTab, user]);
   const [selectedClient, setSelectedClient] = useState<Client | null>(() => loadLocalState('v_selectedClient', null));
+  // BLOCO 283: RECUSAR CARGA em 2 toques — 1º arma a recusa, 2º confirma
+  const [recusaArmadaId, setRecusaArmadaId] = useState<string | null>(null);
   // Pre-venda: modo de atendimento escolhido ao abrir o cliente (Edipo)
   const [modoSheet, setModoSheet] = useState<Client | null>(null);
   // BLOCO 268 (bug grave do dono: "refresh na pré-venda volta no PDV buscando
@@ -1993,15 +1997,36 @@ const VendedorDashboard: React.FC<VendedorDashboardProps> = ({
               if (r?.ok) showToast('Carga aceita! Estoque da van atualizado.');
               else showToast(r?.erro || 'Erro ao aceitar a carga.', 'error');
             };
+            // BLOCO 283: RECUSAR CARGA — devolve ao estoque central o que foi
+            // debitado no envio (o estoque da casa não fica preso a uma carga
+            // que o vendedor não vai levar).
+            const handleRecusar = async () => {
+              if (!cancelarCargaPendente) return;
+              const r = await cancelarCargaPendente(pend.id);
+              if (r?.ok) showToast(r.mensagem || 'Carga recusada! Unidades de volta no estoque central.');
+              else showToast(r?.erro || 'Erro ao recusar a carga.', 'error');
+              setRecusaArmadaId(null);
+            };
             return (
               <div className="bg-orange-50 p-6 rounded-3xl shadow-xl flex flex-col gap-4 items-center text-center">
                 <i className="fa-solid fa-truck-loading text-orange-600 text-4xl mb-2"></i>
                 <h3 className="text-xl font-black text-orange-800 uppercase">Nova Carga Disponível!</h3>
                 <p className="text-xs font-black text-orange-700 uppercase">{unidadesPend} unidades · R$ {valorPend.toFixed(2)}</p>
+                <p className="text-[9px] font-bold text-gray-500 leading-snug">O estoque central já descontou estas unidades no envio. Aceite para confirmar a van ou recuse para devolver à casa.</p>
                 {unidadesPend > 0 ? (
                   <button onClick={handleAceitar} className="w-full bg-orange-600 text-white font-black py-5 rounded-2xl shadow-lg active:scale-95 text-sm uppercase">ACEITAR CARGA</button>
                 ) : (
                   <p className="text-[11px] font-bold text-red-600 uppercase">Esta carga veio vazia (erro de envio). Peça ao admin para reenviar.</p>
+                )}
+                {cancelarCargaPendente && unidadesPend > 0 && (
+                  recusaArmadaId === pend.id ? (
+                    <div className="w-full flex gap-2">
+                      <button onClick={handleRecusar} className="flex-1 bg-rose-600 text-white font-black py-4 rounded-2xl shadow-lg active:scale-95 text-xs uppercase">Confirmar recusa</button>
+                      <button onClick={() => setRecusaArmadaId(null)} className="px-5 bg-white border border-gray-200 text-gray-500 font-black py-4 rounded-2xl active:scale-95 text-xs uppercase">Voltar</button>
+                    </div>
+                  ) : (
+                    <button onClick={() => setRecusaArmadaId(pend.id)} className="w-full bg-white border border-rose-200 text-rose-600 font-black py-4 rounded-2xl active:scale-95 text-xs uppercase">Recusar carga</button>
+                  )
                 )}
               </div>
             );

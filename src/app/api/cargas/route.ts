@@ -4,6 +4,8 @@ import { sessionFromRequest } from '@/lib/session';
 // BLOCO 276 (regra do dono): todo movimento de carga fica no kardex — a casa
 // SAI quando a van carrega e VOLTA quando a carga diminui, com rastro.
 import { kardexLog } from '@/lib/kardexLog';
+// BLOCO 283: carga PENDENTE desconta o central NO ENVIO + substituição de pendências
+import { cancelarPendenciasAbertas, gravarPendenciaCarga } from '@/lib/cargaPendente';
 
 /**
  * BLOCO 217 — POST /api/cargas (unifica o fluxo do Bloco 29 sem MODO)
@@ -14,8 +16,15 @@ import { kardexLog } from '@/lib/kardexLog';
  * body: { vendedorId, itens: [{produtoId|produtoid, quantidade}], acao }
  *   acao 'APLICAR'   -> aplica AGORA: calcula o DELTA da van (desejado - atual),
  *                       move CASA no estoque central e substitui a carga.
- *   acao 'PENDENTE'  -> grava cargas_pendentes; o ACEITE em /api/cargas/aceitar
- *                       move a casa (mesma mecânica do delta).
+ *   acao 'PENDENTE'  -> BLOCO 283: o central DESCONTA o delta NO ENVIO (regra do
+ *                       dono: "toda vez que carrega na van tem que descontar do
+ *                       estoque central") e grava cargas_pendentes com o rastro
+ *                       (casa_baixada + casa_delta); o ACEITE em /api/cargas/aceitar
+ *                       NÃO move o central de novo — só consolida a van.
+ *
+ * BLOCO 283 (substituição de pendências): enviar/aplicar uma carga NOVA cancela
+ * as pendências abertas anteriores do vendedor e DEVOLVE ao central o que elas
+ * debitaram — o central sempre reflete o ÚLTIMO estado desejado da van.
  *
  * Regras do dono:
  * - CASA SEM SALDO SUFICIENTE -> 409 com a lista do que falta.
@@ -67,21 +76,85 @@ export async function POST(req: NextRequest) {
     // BLOCO 75/217: a casa é UNICA — o ESTOQUE CENTRAL (estoque_principal).
     const colCasa = 'estoque_principal';
 
-    // ---------- ACAO PENDENTE: grava a pendente (casa move no aceite) ----------
+    // ---------- ACAO PENDENTE: BLOCO 283 — o central desconta NO ENVIO ----------
     if (acao === 'PENDENTE') {
-      const { error: insErr } = await supabase.from('cargas_pendentes').insert({
-        vendedor_id: vendedorId,
-        itens: itens.map(i => ({ produtoid: i.produtoId, quantidade: i.quantidade })),
-        data_criacao: new Date().toISOString(),
-        status: 'PENDENTE',
-      });
-      if (insErr) {
-        return NextResponse.json({ ok: false, erro: 'Erro ao gravar a carga pendente.', detalhe: insErr.message }, { status: 500 });
+      // Substituição: pendências abertas anteriores são canceladas e o que elas
+      // debitaram do central é DEVOLVIDO (o novo envio reflete a carga atual).
+      await cancelarPendenciasAbertas(supabase, vendedorId, 'carga pendente substituída (novo envio)');
+
+      // Delta = desejado (van) - atual (van): delta>0 tira de casa; delta<0 devolve.
+      const { data: cargaAtual, error: cargaErr } = await supabase
+        .from('cargas').select('produto_id, quantidade').eq('vendedor_id', vendedorId);
+      if (cargaErr) throw cargaErr;
+      const atualMap = new Map<string, number>((cargaAtual || []).map((c: any) => [c.produto_id, Number(c.quantidade) || 0]));
+
+      const idsP = [...new Set(itens.map(i => i.produtoId))];
+      const { data: prodsP, error: prodErrP } = await supabase
+        .from('products').select('id, nome, estoque_principal').in('id', idsP);
+      if (prodErrP) throw prodErrP;
+      const prodMapP = new Map<string, any>((prodsP || []).map((p: any) => [p.id, p]));
+
+      const deltasP: { produtoId: string; delta: number }[] = [];
+      const faltasP: { produto: string; falta: number }[] = [];
+      for (const i of itens) {
+        const atual = atualMap.get(i.produtoId) ?? 0;
+        const delta = i.quantidade - atual;
+        if (delta === 0) continue;
+        const p = prodMapP.get(i.produtoId);
+        if (!p) return NextResponse.json({ ok: false, erro: 'Produto nao encontrado no cadastro.' }, { status: 404 });
+        if (delta > 0) {
+          const casaSaldo = Number(p[colCasa] ?? 0);
+          if (casaSaldo < delta) {
+            faltasP.push({ produto: p.nome || i.produtoId, falta: delta - casaSaldo });
+          }
+        }
+        deltasP.push({ produtoId: i.produtoId, delta });
       }
-      return NextResponse.json({ ok: true, acao });
+      if (faltasP.length > 0) {
+        const lista = faltasP.map(f => `${f.produto} (falta ${f.falta})`).join(', ');
+        return NextResponse.json({ ok: false, erro: `ESTOQUE TOTAL INSUFICIENTE: ${lista}. Fa a entrada primeiro.` }, { status: 409 });
+      }
+
+      // BLOCO 283: movimento da CASA no ENVIO (não no aceite) — kardex origem CARGA
+      for (const d of deltasP) {
+        if (d.delta === 0) continue;
+        const p = prodMapP.get(d.produtoId);
+        const novo = Math.max(0, Number(p[colCasa] ?? 0) - d.delta);
+        const { error: e2 } = await supabase.from('products').update({ [colCasa]: novo }).eq('id', d.produtoId);
+        if (e2) throw e2;
+      }
+      await kardexLog(supabase, deltasP
+        .filter(d => d.delta !== 0)
+        .map(d => ({
+          produtoId: d.produtoId,
+          tipo: d.delta > 0 ? 'SAIDA' : 'ENTRADA',
+          origem: 'CARGA',
+          quantidade: Math.abs(d.delta),
+          referencia: `van ${String(vendedorId).slice(0, 8)} (carga pendente enviada)`,
+        })));
+
+      // Grava a pendência com o RASTRO do que foi debitado (casa_baixada + casa_delta)
+      // para poder devolver EXATAMENTE no cancelamento/recusa.
+      const casaDelta: Record<string, number> = {};
+      for (const d of deltasP) {
+        if (d.delta !== 0) casaDelta[d.produtoId] = d.delta;
+      }
+      const grav = await gravarPendenciaCarga(
+        supabase,
+        vendedorId,
+        itens.map(i => ({ produtoid: i.produtoId, quantidade: i.quantidade })),
+        casaDelta,
+      );
+      if (!grav.ok) {
+        return NextResponse.json({ ok: false, erro: 'Erro ao gravar a carga pendente.', detalhe: grav.erro }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, acao, casaBaixada: true, legado: grav.legado });
     }
 
     // ---------- ACAO APLICAR: delta da van + movimento de casa ----------
+    // BLOCO 283: pendências abertas anteriores são canceladas (e o que elas
+    // debitaram é devolvido) ANTES do aplicar — a carga aplicada vira a verdade.
+    await cancelarPendenciasAbertas(supabase, vendedorId, 'carga pendente cancelada (aplicar)');
     const { data: cargaAtual, error: cargaErr } = await supabase
       .from('cargas').select('produto_id, quantidade').eq('vendedor_id', vendedorId);
     if (cargaErr) throw cargaErr;

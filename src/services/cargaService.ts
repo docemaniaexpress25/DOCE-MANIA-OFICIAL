@@ -1,6 +1,10 @@
 import { supabase } from '@/lib/supabaseClient';
 import { Carga, CargaPendente } from '@/lib/types';
 
+// BLOCO 283: sondagem da coluna casa_baixada (SQL 283) — se a coluna não
+// existe (pendência legado), repete SEM ela e cacheia para as próximas chamadas.
+let casaBaixadaColOk: boolean | null = null;
+
 export const cargaService = {
   async getAllCargas(): Promise<Carga[]> {
     // EGRESS: colunas explicitas (a tabela cresce 1 linha por vendedor×produto)
@@ -19,12 +23,28 @@ export const cargaService = {
 
   async getAllCargasPendentes(vId?: string): Promise<CargaPendente[]> {
     // EGRESS: colunas explicitas. BLOCO 217: modo_nota saiu (regra ESTOQUE 1/2 removida)
-    let query = supabase.from('cargas_pendentes').select('id, vendedor_id, itens, data_criacao').eq('status', 'PENDENTE');
-    if (vId) query = query.eq('vendedor_id', vId);
-    const { data, error } = await query;
+    const carregar = async (comCasa: boolean) => {
+      let q = supabase.from('cargas_pendentes')
+        .select(comCasa ? 'id, vendedor_id, itens, data_criacao, casa_baixada' : 'id, vendedor_id, itens, data_criacao')
+        .eq('status', 'PENDENTE');
+      if (vId) q = q.eq('vendedor_id', vId);
+      return q;
+    };
+    let query = await carregar(casaBaixadaColOk !== false);
+    let { data, error } = await query;
+    if (error && casaBaixadaColOk !== false) {
+      const msg = String(error.message || '').toLowerCase();
+      if (msg.includes('casa_baixada') || msg.includes('pgrst204') || msg.includes('42703') || msg.includes('could not find')) {
+        casaBaixadaColOk = false;
+        const retry = await carregar(false);
+        const r2 = await retry;
+        data = r2.data;
+        error = r2.error;
+      }
+    }
     if (error) throw error;
 
-    return (data || []).map(cp => ({
+    return (data || []).map((cp: any) => ({
       id: cp.id,
       vendedorId: cp.vendedor_id,
       data: new Date(cp.data_criacao),
@@ -32,7 +52,9 @@ export const cargaService = {
       itens: (cp.itens || []).map((i: any) => ({
         produtoId: i.produtoid || i.produtoId,
         quantidade: i.quantidade
-      }))
+      })),
+      // BLOCO 283: rastro do desconto do central feito no ENVIO da carga
+      casaBaixada: casaBaixadaColOk === false ? undefined : (cp.casa_baixada === true),
     })) as CargaPendente[];
   },
 

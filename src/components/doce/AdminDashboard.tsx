@@ -1,7 +1,7 @@
 "use client";
 // @ts-nocheck
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Product, User, Carga, Sale, Commission, Client, ReceiveMethod, CommissionPaymentLog, Expense, Category, Subcategory, MelhoriasFlags } from '@/lib/types';
+import { Product, User, Carga, CargaPendente, Sale, Commission, Client, ReceiveMethod, CommissionPaymentLog, Expense, Category, Subcategory, MelhoriasFlags } from '@/lib/types';
 import { ProdutoSalvoResultado } from '@/services/productService';
 import type { InsercaoClienteResultado } from '@/services/clientService';
 import ConfirmModal from '@/components/doce/ConfirmModal';
@@ -102,6 +102,9 @@ interface AdminDashboardProps {
   adjustStockManual: (id: string, q: number, t: 'ADICAO' | 'SUBTRACAO') => void;
   syncVendedorCarga: (vId: string, itens: { produtoId: string, quantidade: number }[]) => Promise<{ ok: boolean; erro?: string }>;
   applyCargaDirectly: (vId: string, itens: { produtoId: string, quantidade: number }[]) => Promise<{ ok: boolean; erro?: string }>;
+  // BLOCO 283: pendências aguardando aceite (carga JÁ descontou o central no envio)
+  cargasPendentes?: CargaPendente[];
+  cancelarCargaPendente?: (id: string) => Promise<{ ok: boolean; erro?: string; mensagem?: string }>;
   // BLOCO 217: props syncVendedorCargaRota2/applyCargaDirectlyRota2 REMOVIDAS
   // junto com a regra de ESTOQUE 1/2 — a carga da van é única (sem modo).
   cargasLoaded: boolean;
@@ -1231,7 +1234,7 @@ ${remessaBloco}
     const itens = montarItensCarga();
     const r = await props.syncVendedorCarga(selectedVendedorId, itens);
     setShowConfirmSync(false);
-    if (r?.ok) showToast('Carga enviada! O vendedor precisa aceitar na aba Minha Carga.');
+    if (r?.ok) showToast('Carga enviada! O ESTOQUE CENTRAL JÁ DESCONTOU — o vendedor precisa aceitar na aba Minha Carga (ou recusar, e as unidades voltam).', 'success');
     else showToast(r?.erro || 'Erro ao enviar a carga.', 'error');
   };
 
@@ -2585,6 +2588,37 @@ ${remessaBloco}
       {activeTab === 'CARGAS' && (
         <div className="space-y-4">
           <div className="px-2 flex items-center gap-2.5"><span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0"><i className="fa-solid fa-truck-ramp-box text-sm"></i></span><h2 className="text-2xl font-black text-gray-800 tracking-tight">Cargas</h2></div>
+          {/* BLOCO 283 — CARGAS ENVIADAS AGUARDANDO ACEITE: o central JÁ descontou
+              no envio (regra do dono: "toda vez que carrega na van tem que
+              descontar do estoque central"). Cancelar devolve as unidades. */}
+          {(props.cargasPendentes || []).length > 0 && (
+            <div className="rounded-3xl border border-orange-200 bg-orange-50 p-4 space-y-2">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-hourglass-half text-orange-600 text-sm"></i>
+                <p className="text-[10px] font-black uppercase text-orange-800">Cargas enviadas — aguardando aceite</p>
+              </div>
+              {(props.cargasPendentes || []).map(pend => {
+                const vendedor = props.users.find(u => u.id === pend.vendedorId);
+                const unidades = (pend.itens || []).reduce((a, i) => a + (i.quantidade || 0), 0);
+                const dtOk = pend.data instanceof Date && !isNaN(pend.data.getTime());
+                return (
+                  <div key={pend.id} className="bg-white rounded-2xl border border-orange-100 p-3 flex items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] font-black text-gray-800 uppercase truncate">{vendedor?.nome || 'Vendedor'}</p>
+                      <p className="text-[9px] font-bold text-gray-400">{unidades} un.{dtOk ? ` · enviada ${pend.data.toLocaleDateString('pt-BR')}` : ''}</p>
+                      <p className="text-[8px] font-bold text-gray-400 leading-snug">{pend.casaBaixada === false ? 'Carga antiga: o desconto acontece quando o vendedor aceitar.' : 'Estoque central já descontou no envio — cancelar devolve as unidades.'}</p>
+                    </div>
+                    {props.cancelarCargaPendente && (
+                      <button onClick={() => setConfirmAction({ title: 'Cancelar carga', message: 'Cancelar esta carga pendente? As unidades debitadas do estoque central voltam para a casa.', icon: 'fa-solid fa-triangle-exclamation', iconColor: 'text-amber-400', type: 'danger', onConfirm: () => { setConfirmAction(null); props.cancelarCargaPendente!(pend.id).then(r => { if (r?.ok) showToast(r.mensagem || 'Carga cancelada — unidades de volta no central.'); else showToast(r?.erro || 'Erro ao cancelar a carga.', 'error'); }); } })}
+                        className="shrink-0 px-3 py-2 rounded-xl text-[9px] font-black uppercase bg-rose-50 text-rose-600 border border-rose-200 active:scale-95">
+                        Cancelar
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="px-1 space-y-3">
             <select value={selectedVendedorId} onChange={e => setSelectedVendedorId(e.target.value)} className="w-full p-4 bg-white border border-gray-100 rounded-2xl shadow-sm text-sm font-bold uppercase outline-none focus:ring-2 focus:ring-orange-100">
               <option value="">Selecione um Vendedor</option>

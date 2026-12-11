@@ -893,6 +893,32 @@ const App: React.FC = () => {
     }
   };
 
+  // BLOCO 283: cancelar/RECUSAR carga pendente — devolve ao estoque central o
+  // que foi debitado no envio (casa_baixada/casa_delta) e marca CANCELADA.
+  const cancelarCargaPendente = async (pendenciaId: string): Promise<{ ok: boolean; erro?: string; mensagem?: string }> => {
+    try {
+      // Mesma porta server-side do aceite: valida sessão + dono da carga.
+      const { authHeaders } = await import('@/services/userService');
+      const res = await fetch('/api/cargas/cancelar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ pendenciaId }),
+      });
+      const d = await res.json().catch(() => null);
+      if (!res.ok || !d?.ok) {
+        const erro = String(d?.erro || (res.status === 401 ? 'Sessao expirada. Entre novamente.' : `Erro ${res.status} ao cancelar a carga.`));
+        console.error('[carga] cancelar falhou:', res.status, erro);
+        return { ok: false, erro };
+      }
+      fetchCargas();
+      fetchCoreData(); // o central pode ter recebido as unidades de volta
+      return { ok: true, mensagem: d?.mensagem };
+    } catch (e: any) {
+      console.error('[carga] cancelar erro:', e);
+      return { ok: false, erro: e?.message || 'Falha de conexao ao cancelar a carga.' };
+    }
+  };
+
   const markMessageAsRead = async (id: string) => {
     await messageService.updateMessage(id, { lida: true });
     fetchTransactionalData();
@@ -1234,9 +1260,9 @@ const App: React.FC = () => {
           <SecretarioShell user={currentUser} melhorias={melhorias} products={products} reloadCore={fetchCoreData} />
         ) : currentUser.role === 'ADMIN' ? (
           <AdminDashboard 
-            {...{ products, users, cargas, cargasLoaded, clients, sales, commissions, payoutLogs, expenses, logo, margemGlobalAtiva, margemGlobalValor, margemMinima, margemMinimaAtiva, pix1Name, pix1Code, pix2Name, pix2Code, pixChave, adminNotification, companyName, companyCnpj, orderedProductIds: productOrder, portalOrderIds: catalogoOrder, categories, subcategories, clientOrder, melhorias }}
+            {...{ products, users, cargas, cargasLoaded, cargasPendentes, clients, sales, commissions, payoutLogs, expenses, logo, margemGlobalAtiva, margemGlobalValor, margemMinima, margemMinimaAtiva, pix1Name, pix1Code, pix2Name, pix2Code, pixChave, adminNotification, companyName, companyCnpj, orderedProductIds: productOrder, portalOrderIds: catalogoOrder, categories, subcategories, clientOrder, melhorias }}
             addProduct={addProduct} updateProduct={updateProduct} deleteProduct={deleteProduct} registerStockEntry={()=>{}} adjustStockManual={()=>{}}
-            syncVendedorCarga={syncVendedorCarga} applyCargaDirectly={applyCargaDirectly}
+            syncVendedorCarga={syncVendedorCarga} applyCargaDirectly={applyCargaDirectly} cancelarCargaPendente={cancelarCargaPendente}
             addClient={addClient} updateClient={updateClient} deleteClient={deleteClient}
             addUser={addUser} updateUser={updateUser} deleteUser={deleteUser} payCommission={payCommission} setCommissions={()=>{}} updateEstoqueCentral={()=>{}} reinforceCarga={()=>{}} deleteSale={deleteSale} receiveAccount={receiveAccount}
             setLogo={(v)=>updateSetting('logo', v)} adminUser={currentUser} setMargemGlobalAtiva={(v)=>updateSetting('margemGlobalAtiva', v)} setMargemGlobalValor={(v)=>updateSetting('margemGlobalValor', v)}
@@ -1254,7 +1280,7 @@ const App: React.FC = () => {
           <VendedorDashboard 
             {...{ products, users, cargas, cargasPendentes, sales, commissions, payoutLogs, expenses, messages, margemMinima, margemMinimaAtiva, pix1Name, pix1Code, pix2Name, pix2Code, dailyRouteState, companyName, companyCnpj, user: currentUser, clients: sellerClients, allClients: clients, categories, subcategories, clientOrder, melhorias }}
             markMessageAsRead={markMessageAsRead} processSale={processSale} processPreVenda={processPreVenda} addClient={addClient} updateClient={updateClient} deleteClient={deleteClient}
-            receivePayment={receiveAccount} deleteSale={deleteSale} aceitarCarga={aceitarCarga} addExpense={addExpense} updateDailyRoute={updateDailyRoute}
+            receivePayment={receiveAccount} deleteSale={deleteSale} aceitarCarga={aceitarCarga} cancelarCargaPendente={cancelarCargaPendente} addExpense={addExpense} updateDailyRoute={updateDailyRoute}
             setClientOrder={setClientOrderWithPersistence}
           />
         )}

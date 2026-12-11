@@ -4,6 +4,8 @@ import { sessionFromRequest } from '@/lib/session';
 // BLOCO 276 (regra do dono): aceite da carga também registra no kardex —
 // casa sai no abastecimento e volta na devolução da sobra, sempre com rastro.
 import { kardexLog } from '@/lib/kardexLog';
+// BLOCO 283: pendência gravada com rastro do desconto do central (casa_baixada)
+import { lerPendenciaCarga } from '@/lib/cargaPendente';
 
 /**
  * POST /api/cargas/aceitar  { pendenciaId }
@@ -41,15 +43,10 @@ export async function POST(req: NextRequest) {
   try {
     const supabase = getServiceClient();
 
-    const { data: pendente, error: pendErr } = await supabase
-      .from('cargas_pendentes')
-      .select('id, vendedor_id, status, itens')
-      .eq('id', pendenciaId)
-      .maybeSingle();
+    // BLOCO 283: leitura com as colunas novas (casa_baixada/casa_delta) quando
+    // existem — fallback legado se o SQL 283 ainda não rodou.
+    const pendente = await lerPendenciaCarga(supabase, pendenciaId);
 
-    if (pendErr) {
-      return NextResponse.json({ ok: false, erro: 'Erro ao consultar a carga.', detalhe: pendErr.message }, { status: 500 });
-    }
     if (!pendente) {
       return NextResponse.json({ ok: false, erro: 'Carga pendente nao encontrada (ja aceita ou cancelada?). Atualize a tela.' }, { status: 404 });
     }
@@ -72,11 +69,42 @@ export async function POST(req: NextRequest) {
     }
 
     // ============================================================
-    // BLOCO 217: ACEITE UNICO — delta da van × ESTOQUE CENTRAL.
-    // (A ramificação por modo COM_NF/SEM_NF do Bloco 29 foi removida junto
-    // com a regra de estoque 1/2 — a casa é uma só.)
+    // BLOCO 283 — ACEITE DE CARGA COM DESCONTO JA FEITO NO ENVIO:
+    // a pendência nova (casa_baixada=true) JÁ descontou o estoque central no
+    // momento do ENVIO (regra do dono: "toda vez que carrega na van tem que
+    // descontar do estoque central"). Aqui só CONSOLIDA a van — NUNCA desconta
+    // de novo (evita estoque virtual no central e dupla baixa).
     // ============================================================
     const colCasa = 'estoque_principal';
+
+    if (pendente.casa_baixada === true) {
+      const desejadoMap283 = new Map<string, number>();
+      for (const i of itens) {
+        const pid = String((i as any)?.produtoid || (i as any)?.produtoId || '');
+        if (!pid) continue;
+        desejadoMap283.set(pid, (desejadoMap283.get(pid) ?? 0) + (Number((i as any)?.quantidade) || 0));
+      }
+      const { error: delErr283 } = await supabase.from('cargas').delete().eq('vendedor_id', pendente.vendedor_id);
+      if (delErr283) throw delErr283;
+      const rows283 = [...desejadoMap283.entries()].filter(([, q]) => q > 0).map(([pid, q]) => ({
+        vendedor_id: pendente.vendedor_id,
+        produto_id: pid,
+        quantidade: q,
+      }));
+      if (rows283.length > 0) {
+        const { error: insErr283 } = await supabase.from('cargas').insert(rows283);
+        if (insErr283) throw insErr283;
+      }
+      const { error: markErr283 } = await supabase.from('cargas_pendentes').update({ status: 'ACEITA' }).eq('id', pendenciaId);
+      if (markErr283) throw markErr283;
+      return NextResponse.json({ ok: true, casaBaixada: true });
+    }
+
+    // ============================================================
+    // BLOCO 217: ACEITE UNICO (pendências LEGADAS, sem rastro) — delta da van
+    // × ESTOQUE CENTRAL. (A ramificação por modo COM_NF/SEM_NF do Bloco 29 foi
+    // removida junto com a regra de estoque 1/2 — a casa é uma só.)
+    // ============================================================
 
     // Van atual (para o delta)
     const { data: cargaAtual, error: cargaErr } = await supabase

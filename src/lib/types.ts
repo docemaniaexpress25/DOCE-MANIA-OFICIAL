@@ -88,6 +88,9 @@ export interface CargaPendente {
   vendedorId: string;
   itens: { produtoId: string; quantidade: number }[];
   data: Date;
+  // BLOCO 283: true = o estoque central JÁ descontou no envio (cancelar/recusar
+  // devolve); undefined/legado = pendência antiga, o desconto era no aceite.
+  casaBaixada?: boolean;
 }
 
 /** Bloco 29 (ROTA 2): modo do ATENDIMENTO — fixado na pergunta do início e gravado na venda */

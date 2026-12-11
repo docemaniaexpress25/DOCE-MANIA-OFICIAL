@@ -13,6 +13,9 @@ import { notaService } from '@/services/notaService';
 import { danfeFiscal80 } from '@/lib/danfe80';
 // BLOCO 158: canal USB imprime o layout de REFERENCIA do dono (HTML 80mm)
 import { danfeFiscal80Html } from '@/lib/danfe80Html';
+// BLOCO 282: layout 110mm + largura do papel configurada neste aparelho
+import { danfe110Html } from '@/lib/danfe110Html';
+import { lerLarguraPapel, dotsDaLargura } from '@/lib/impressao110';
 import { imprimirHtmlViaBt } from '@/lib/impressaoHtml';
 // BLOCO 111: impressão térmica USB do PC — canal BT x USB persistente por dispositivo
 import { imprimirHtmlViaUsb, lerCanalImpressao, dispositivoIOS } from '@/lib/usbPrint';
@@ -356,7 +359,10 @@ const AcaoFiscalAdmin: React.FC<{ p: FilaItem; showToast: (m: string, t?: 'succe
       // BLOCO 111: canal USB do PC — DANFE sai pela janela de impressão
       if (lerCanalImpressao() === 'USB') {
         // BLOCO 158: sai com o LAYOUT DE REFERENCIA do dono (HTML 80mm)
-        const html = await danfeFiscal80Html(cup);
+        // BLOCO 282: rolo 110mm = danfe110Html (fonte maior, emitente/
+        // destinatário lado a lado, grade de impostos 4 casas).
+        const largura = lerLarguraPapel();
+        const html = largura === '110MM' ? await danfe110Html(cup) : await danfeFiscal80Html(cup);
         imprimirHtmlViaUsb(html, (m) => {
           showToast(`Erro na impressão do cupom fiscal: ${m}`, 'error');
         });
@@ -365,9 +371,12 @@ const AcaoFiscalAdmin: React.FC<{ p: FilaItem; showToast: (m: string, t?: 'succe
         return;
       }
       // BLOCO 185: BT sai com o MESMO LAYOUT do USB (raster do HTML de referência).
+      // BLOCO 282: no rolo 110mm o raster sai com larguraDots 832 (104mm @203dpi).
+      const larguraBt = lerLarguraPapel();
       const ok = await imprimirHtmlViaBt(
-        () => danfeFiscal80Html(cup, { raster: true }),
+        () => (larguraBt === '110MM' ? danfe110Html(cup, { raster: true }) : danfeFiscal80Html(cup, { raster: true })),
         () => texto,
+        { larguraDots: dotsDaLargura(larguraBt) },
       );
       if (ok) showToast('Cupom fiscal enviado à impressora!', 'success');
       else showToast('Impressão não realizada — conecte a impressora.', 'error');

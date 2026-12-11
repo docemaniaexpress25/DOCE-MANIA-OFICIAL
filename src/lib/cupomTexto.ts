@@ -16,7 +16,8 @@ export interface CupomTextoInput {
   sale: Pick<Sale, 'valorTotal' | 'metodoPagamento' | 'detalhePagamento' | 'statusPagamento' | 'dataVencimento' | 'itens' | 'data' | 'trocas' | 'tipoVenda' | 'entregaStatus'> & Partial<Sale>;
   client: Pick<Client, 'nomeFantasia' | 'telefone'> & Partial<Client>;
   products: Pick<Product, 'id' | 'nome'>[];
-  width: '56MM' | '80MM';
+  // BLOCO 282: '110MM' entra (rolo 110mm) — mesmo cupom, 66 colunas.
+  width: '56MM' | '80MM' | '110MM';
 }
 
 const FORMA_LABEL: Record<string, string> = {
@@ -117,7 +118,9 @@ export function formaPagamentoDeSale(s: { metodoPagamento?: string; detalhePagam
 }
 
 export function gerarCupomTexto({ sale, client, products, width }: CupomTextoInput): string {
-  const totalWidth = width === '80MM' ? 48 : 32;
+  // BLOCO 282: 80mm = 48 colunas | 110mm = 66 colunas (font A 12x24 dots:
+  // 104mm imprimiveis / 1,5mm por coluna ≈ 69 — 66 com folga) | 56mm = 32.
+  const totalWidth = width === '80MM' ? 48 : width === '110MM' ? 66 : 32;
 
   // BLOCO 40: datas do cupom em America/Sao_Paulo — o cupom e UNICO (mesmo
   // texto em qualquer aparelho); em TZ diferente (servidor/UTC) o vencimento
@@ -155,7 +158,7 @@ export function gerarCupomTexto({ sale, client, products, width }: CupomTextoInp
   t += '-'.repeat(totalWidth) + '\n';
 
   const qtyW = 4;
-  const valW = width === '80MM' ? 13 : 8;
+  const valW = width === '56MM' ? 8 : 13;
   const descW = totalWidth - qtyW - valW;
 
   t += padR('DESCRICAO', descW) + padL('QTD', qtyW) + padL('VALOR', valW) + '\n';

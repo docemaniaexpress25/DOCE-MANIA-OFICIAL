@@ -11,6 +11,9 @@ import {
 import { danfeFiscal80 } from '@/lib/danfe80';
 // BLOCO 158: canal USB imprime o layout de REFERENCIA do dono (HTML 80mm)
 import { danfeFiscal80Html } from '@/lib/danfe80Html';
+// BLOCO 282: layout 110mm + largura do papel configurada neste aparelho
+import { danfe110Html } from '@/lib/danfe110Html';
+import { lerLarguraPapel, dotsDaLargura } from '@/lib/impressao110';
 import { imprimirHtmlViaBt } from '@/lib/impressaoHtml';
 // BLOCO 111: canal USB do PC — o cupom fiscal também sai na térmica USB
 // BLOCO 177: a Janela Fiscal agora tem os DOIS canais de impressão ao alcance
@@ -301,7 +304,10 @@ const JanelaFiscal: React.FC<JanelaFiscalProps> = ({ sale, client, nota, focus, 
       if (canal === 'usb') {
         // BLOCO 158: canal USB sai com o LAYOUT DE REFERENCIA do dono (HTML
         // 80mm com grade, codigo de barras e fonte de melhor definicao).
-        const html = await danfeFiscal80Html(cup);
+        // BLOCO 282: rolo 110mm = danfe110Html (fonte maior, emitente/
+        // destinatário lado a lado, grade de impostos 4 casas).
+        const largura = lerLarguraPapel();
+        const html = largura === '110MM' ? await danfe110Html(cup) : await danfeFiscal80Html(cup);
         imprimirHtmlViaUsb(html, (m) => setErro(`Falha na janela de impressão USB: ${m}`));
         setInfo('Janela de impressão aberta — escolha a térmica USB do computador.');
         return;
@@ -309,9 +315,12 @@ const JanelaFiscal: React.FC<JanelaFiscalProps> = ({ sale, client, nota, focus, 
       // BLOCO 185: Bluetooth — imprime o MESMO LAYOUT do USB (HTML de referência
       // rasterizado a 203dpi, grade/barras/fonte idênticas; forma de pagamento
       // incluída — bloco 180). Fallback: texto 48 colunas se o navegador não rasterizar.
+      // BLOCO 282: no rolo 110mm o raster sai com larguraDots 832 (104mm @203dpi).
+      const larguraBt = lerLarguraPapel();
       const ok = await imprimirHtmlViaBt(
-        () => danfeFiscal80Html(cup, { raster: true }),
+        () => (larguraBt === '110MM' ? danfe110Html(cup, { raster: true }) : danfeFiscal80Html(cup, { raster: true })),
         () => danfeFiscal80(cup),
+        { larguraDots: dotsDaLargura(larguraBt) },
       );
       if (ok) { setInfo('Cupom fiscal enviado à impressora Bluetooth!'); avisar('Mini-DANFE enviado!', 'success'); }
       else setErro('Impressão não realizada — conecte a impressora Bluetooth.');

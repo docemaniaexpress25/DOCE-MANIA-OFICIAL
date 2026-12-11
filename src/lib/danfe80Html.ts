@@ -70,7 +70,9 @@ import { DanfeFiscalData } from './danfe80';
  * termica) com print-color-adjust: exact.
  */
 
-const escapeHtml = (s: string): string =>
+// BLOCO 282: helpers EXPORTADOS para o gerador 110mm (danfe110Html.ts)
+// reutilizar — mesma fonte de verdade, zero duplicacao.
+export const escapeHtml = (s: string): string =>
   String(s || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -78,7 +80,7 @@ const escapeHtml = (s: string): string =>
     .replace(/"/g, '&quot;');
 
 /** Sem acentos (como o modelo de referencia) — evita falha de glifo na termica. */
-const ascii = (s: string): string =>
+export const ascii = (s: string): string =>
   String(s || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -87,17 +89,17 @@ const ascii = (s: string): string =>
     .replace(/—/g, '-')
     .replace(/…/g, '...');
 
-const money = (v: number | undefined | null): string =>
+export const money = (v: number | undefined | null): string =>
   new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     .format(Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Quantidade como o modelo mostra: 4 casas fixas ("14,0000"). */
-const qtd4 = (v: number | undefined | null): string =>
+export const qtd4 = (v: number | undefined | null): string =>
   new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
     .format(Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Valor unitario como o modelo mostra: 5 casas fixas ("11,05000"). */
-const unit5 = (v: number | undefined | null): string =>
+export const unit5 = (v: number | undefined | null): string =>
   new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 5, maximumFractionDigits: 5 })
     .format(Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -107,11 +109,11 @@ const unit5 = (v: number | undefined | null): string =>
  * com grupos de 4 a quebra cai sempre entre grupos e o dono confere a chave
  * olho nu — mesmo formato dos grupos do cupom de texto (danfeTexto).
  */
-const chaveGrupos4 = (k: string): string =>
+export const chaveGrupos4 = (k: string): string =>
   k.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
 
 /** Linha de CEP sobe para a linha anterior (modelo: "Caxias do Sul - RS   CEP: 95012-400"). */
-function linhasEndereco(endereco?: string): string[] {
+export function linhasEndereco(endereco?: string): string[] {
   const linhas = ascii(endereco || '').split('\n').map((s) => s.trim()).filter(Boolean);
   const out: string[] = [];
   for (const l of linhas) {
@@ -121,13 +123,13 @@ function linhasEndereco(endereco?: string): string[] {
   return out;
 }
 
-interface DataHora {
+export interface DataHora {
   data: string;
   hora: string;
 }
 
 /** dhEmi/dhRecbto -> data dd/MM/yyyy + hora HH:mm:ss (fuso America/Sao_Paulo). */
-function dataHoraDe(iso?: string): DataHora {
+export function dataHoraDe(iso?: string): DataHora {
   const vazio: DataHora = { data: '--/--/----', hora: '--:--:--' };
   if (!iso) return vazio;
   const dt = new Date(iso);
@@ -138,7 +140,7 @@ function dataHoraDe(iso?: string): DataHora {
 }
 
 /** Tributos aproximados federais/estaduais e fonte IBPT gravados no infCpl. */
-function tributosDoTexto(inf?: string): { federais?: string; estaduais?: string; fonte?: string; resto?: string } {
+export function tributosDoTexto(inf?: string): { federais?: string; estaduais?: string; fonte?: string; resto?: string } {
   if (!inf) return {};
   const txt = ascii(String(inf)).replace(/\s+/g, ' ').trim();
   const fed = txt.match(/R\$\s*([\d.]+,?\d{0,2})\s*FEDERAIS/i);

@@ -41,15 +41,24 @@ const DELAY_RASTER_MS = 5;
  * Imprime o DOCUMENTO HTML (layout de referência) no canal Bluetooth.
  * @param gerarHtml gera o HTML na variante raster (danfeFiscal80Html(d, { raster: true }))
  * @param fallbackTexto gera o texto 48 colunas usado só se a rasterização falhar
+ * @param opcoes BLOCO 282: `larguraDots` — largura da cabeça térmica em dots
+ *        (80mm = 560 default; rolo 110mm = 832 = 104mm x 8 dots/mm @203dpi).
+ *        O raster escala o papel do documento para a largura medida do
+ *        .poster — a folha sai IGUAL nos dois tamanhos de rolo.
  */
+export interface OpcoesHtmlBt {
+  larguraDots?: number;
+}
+
 export async function imprimirHtmlViaBt(
   gerarHtml: () => Promise<string>,
   fallbackTexto: () => string,
+  opcoes?: OpcoesHtmlBt,
 ): Promise<boolean> {
   let bytes: Uint8Array;
   try {
     const html = await gerarHtml();
-    bytes = await htmlParaEscposRaster(html);
+    bytes = await htmlParaEscposRaster(html, { larguraDots: opcoes?.larguraDots });
   } catch (e) {
     // Raster indisponível neste navegador — texto 48 colunas de sempre.
     const msg = e instanceof Error ? e.message : String(e);

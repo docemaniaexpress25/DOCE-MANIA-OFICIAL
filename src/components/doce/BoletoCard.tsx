@@ -8,6 +8,9 @@ import { validaCpfCnpj } from '@/lib/validaDoc';
 // HTML é rasterizado a 203dpi — BLOCO 185, igual ao USB). Fallback BT: texto
 // 48 colunas (comprovanteBoletoTexto).
 import { miniBoleto80Html, type MiniBoletoDados } from '@/lib/miniBoleto80Html';
+// BLOCO 282: MINI BOLETO 110mm PAISAGEM (boleto deitado no rolo de 110mm)
+import { miniBoleto110Html } from '@/lib/miniBoleto110Html';
+import { lerLarguraPapel, dotsDaLargura } from '@/lib/impressao110';
 import { comprovanteBoletoTexto } from '@/lib/danfeTexto';
 import { imprimirHtmlViaBt } from '@/lib/impressaoHtml';
 import { imprimirHtmlViaUsb, temBluetoothNavegador } from '@/lib/usbPrint';
@@ -767,14 +770,16 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
         seuNumero: p.seuNumero,
         mensagemPadrao: cfgApi?.mensagemPadrao,
       };
+      // BLOCO 282: largura do papel deste aparelho (rolo 110mm = boleto PAISAGEM)
+      const largura = lerLarguraPapel();
       if (canal === 'usb') {
-        const html = await miniBoleto80Html(dados);
+        const html = largura === '110MM' ? await miniBoleto110Html(dados) : await miniBoleto80Html(dados);
         imprimirHtmlViaUsb(html, (m) => showToast?.(`Falha na janela USB: ${m}`, 'error'));
         showToast?.('Janela de impressão aberta — escolha a térmica USB.', 'success');
         return;
       }
       const ok = await imprimirHtmlViaBt(
-        () => miniBoleto80Html(dados, { raster: true }),
+        () => (largura === '110MM' ? miniBoleto110Html(dados, { raster: true }) : miniBoleto80Html(dados, { raster: true })),
         () => comprovanteBoletoTexto({
           empresaNome: dados.beneficiarioNome || 'DOCE MANIA',
           empresaDoc: dados.beneficiarioDoc,
@@ -790,6 +795,7 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
           pixCopiaECola: dados.pixCopiaECola,
           mensagemPadrao: dados.mensagemPadrao,
         }),
+        { larguraDots: dotsDaLargura(largura) },
       );
       if (ok) showToast?.('Mini Boleto enviado à impressora Bluetooth!', 'success');
       else showToast?.('Impressão não realizada — conecte a impressora.', 'error');
@@ -1153,7 +1159,9 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
     try {
       if (canal === 'usb') {
         if (!miniDados) return;
-        const html = await miniBoleto80Html(miniDados);
+        // BLOCO 282: rolo 110mm = boleto PAISAGEM (deitado, como o boleto real)
+        const largura = lerLarguraPapel();
+        const html = largura === '110MM' ? await miniBoleto110Html(miniDados) : await miniBoleto80Html(miniDados);
         imprimirHtmlViaUsb(html, (m) => showToast?.(`Falha na janela USB: ${m}`, 'error'));
         showToast?.('Janela de impressão aberta — escolha a térmica USB.', 'success');
         return;
@@ -1161,9 +1169,12 @@ const BoletoCard: React.FC<BoletoCardProps> = ({ saleId, valorTotal, valorPago, 
       if (!miniDados || !textoMiniBt) { showToast?.('Dados do boleto incompletos para a térmica.', 'error'); return; }
       // BLOCO 185: BT imprime o MESMO papel do USB (miniBoleto80Html rasterizado
       // a 203dpi — barras, QR do PIX e grade idênticos). Fallback: texto 48 colunas.
+      // BLOCO 282: no rolo 110mm sai o PAISAGEM com larguraDots 832 (104mm @203dpi).
+      const largura110 = lerLarguraPapel();
       const ok = await imprimirHtmlViaBt(
-        () => miniBoleto80Html(miniDados, { raster: true }),
+        () => (largura110 === '110MM' ? miniBoleto110Html(miniDados, { raster: true }) : miniBoleto80Html(miniDados, { raster: true })),
         () => textoMiniBt,
+        { larguraDots: dotsDaLargura(largura110) },
       );
       if (ok) showToast?.('Mini Boleto enviado à impressora Bluetooth!', 'success');
       else showToast?.('Impressão não realizada — conecte a impressora.', 'error');

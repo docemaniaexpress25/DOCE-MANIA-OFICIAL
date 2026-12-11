@@ -29,7 +29,8 @@ import { imprimirViaUsb, lerCanalImpressao, salvarCanalImpressao, CanalImpressao
 // dono — o papel volta a sair limpo, sem QR). Os QRs de NFC-e (SEFAZ) e PIX
 // continuam normalmente em DANFE/pagamento.
 
-type PrinterWidth = '56MM' | '80MM';
+// BLOCO 282: '110MM' entra no seletor de papel do cupom (rolo de 110mm).
+type PrinterWidth = '56MM' | '80MM' | '110MM';
 
 interface CupomProps {
   sale: Sale;
@@ -278,8 +279,9 @@ const Cupom: React.FC<CupomProps> = ({ sale, client, products, onClose, onBack, 
     if (!imprAberto) return;
     const texto = cupomSemMarcadores(gerarCupomTexto({ sale: saleLocal as any, client: clientLocal as any, products: products as any, width: printWidth }));
     const linhas = texto.split('\n').filter((l) => !l.includes('[['));
-    const largura = printWidth === '80MM' ? 576 : 384;
-    const fs = printWidth === '80MM' ? 15 : 14;
+    // BLOCO 282: preview do papel em dots @203dpi — 56mm=384, 80mm=576, 110mm=832.
+    const largura = printWidth === '110MM' ? 832 : printWidth === '80MM' ? 576 : 384;
+    const fs = printWidth === '56MM' ? 14 : 15;
     const linhaH = Math.round(fs * 1.35);
     const canvas = document.createElement('canvas');
     canvas.width = largura;
@@ -362,7 +364,8 @@ const Cupom: React.FC<CupomProps> = ({ sale, client, products, onClose, onBack, 
             if (showToast) showToast('Erro na impressao.', 'error');
           }
     };
-    const widthLabel = printWidth === '80MM' ? '80mm (Largo)' : '56mm (Estreito)';
+    // BLOCO 282: rótulo do modelo de papel (agora com o rolo de 110mm).
+    const widthLabel = printWidth === '80MM' ? '80mm (Largo)' : printWidth === '110MM' ? '110mm (Rolo largo)' : '56mm (Estreito)';
     setModal({title:'Confirmar Impressao', message: `Modelo: ${widthLabel}
 Itens: ${(sale.itens || []).length}
 Total: R$ ${(sale.valorTotal || 0).toFixed(2)}`, icon:'fa-solid fa-print', onConfirm: doPrint});
@@ -448,7 +451,7 @@ Total: R$ ${(sale.valorTotal || 0).toFixed(2)}`, icon:'fa-solid fa-print', onCon
           (invisiveis e intocaveis quando os paineis NF/Boleto/contato estavam
           abertos); com shrink-0 o container passa a rolar de verdade.
           Papel 80MM = card mais largo (420px), papel de verdade mais largo. */}
-      <div className={`bg-white w-full shadow-2xl flex flex-col shrink-0 animate-in zoom-in-95 duration-300 relative rounded-t-3xl overflow-hidden my-auto ${printWidth === '80MM' ? 'max-w-[420px]' : 'max-w-[340px]'}`}>
+      <div className={`bg-white w-full shadow-2xl flex flex-col shrink-0 animate-in zoom-in-95 duration-300 relative rounded-t-3xl overflow-hidden my-auto ${printWidth === '110MM' ? 'max-w-[560px]' : printWidth === '80MM' ? 'max-w-[420px]' : 'max-w-[340px]'}`}>
         
         <button 
           onClick={onBack || onClose} 
@@ -745,7 +748,7 @@ Total: R$ ${(sale.valorTotal || 0).toFixed(2)}`, icon:'fa-solid fa-print', onCon
                 </p>
               )}
 
-              {/* Paper width selector */}
+              {/* Paper width selector — BLOCO 282: 110mm entra (rolo largo) */}
               <div className="flex bg-gray-200 p-1 rounded-2xl mb-1">
                 <button
                   onClick={() => setPrintWidth('56MM')}
@@ -755,9 +758,15 @@ Total: R$ ${(sale.valorTotal || 0).toFixed(2)}`, icon:'fa-solid fa-print', onCon
                 </button>
                 <button
                   onClick={() => setPrintWidth('80MM')}
-                  className={`flex-1 py-2 rounded-xl text-[10px] font-black uppercase transition-all ${printWidth === '80MM' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400'}`}
+                  className={`flex-1 py-2 rounded-xl text-[10px] font-black uppercase transition-all ${printWidth === '80MM' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500'}`}
                 >
                   <i className="fa-solid fa-receipt mr-1"></i>80mm
+                </button>
+                <button
+                  onClick={() => setPrintWidth('110MM')}
+                  className={`flex-1 py-2 rounded-xl text-[10px] font-black uppercase transition-all ${printWidth === '110MM' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400'}`}
+                >
+                  <i className="fa-solid fa-receipt mr-1"></i>110mm
                 </button>
               </div>
 

@@ -1063,12 +1063,12 @@ const ConfiguracoesHub: React.FC<Props> = ({ onBack, onAbrirMovimentos }) => {
             <Switch on={reforco} onClick={() => { const v = !reforco; setReforco(v); salvarReforcoImpressao(v); mostrarToast(v ? 'Reforço LIGADO neste aparelho' : 'Reforço DESLIGADO neste aparelho', 'success'); }} />
           </div>
 
-          {/* MINI DANFE — visualizar o modelo antes de imprimir (BLOCO 152: mini boleto excluído — boleto = PDF original do Inter) */}
+          {/* BLOCO 282: modelos agora cobrem 80mm E 110mm (DANFE + mini boleto paisagem) */}
           <button onClick={() => setModelosAberto(true)} className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-900 text-white active:scale-[0.98] transition-transform">
             <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><i className="fa-solid fa-file-receipt"></i></div>
             <div className="flex-1 text-left min-w-0">
-              <p className="text-[11px] font-black uppercase tracking-wide">Ver modelo de impressão 80mm</p>
-              <p className="text-[9px] font-bold text-white/60 normal-case leading-snug">Mini DANFE (retrato) — como sai na térmica Bluetooth ou USB</p>
+              <p className="text-[11px] font-black uppercase tracking-wide">Ver modelos de impressão (80mm e 110mm)</p>
+              <p className="text-[9px] font-bold text-white/60 normal-case leading-snug">Mini DANFE e mini boleto nos dois rolos — aqui você também troca a largura do papel deste aparelho</p>
             </div>
             <i className="fa-solid fa-chevron-right text-[10px] opacity-60"></i>
           </button>

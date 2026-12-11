@@ -21,6 +21,9 @@ import { boletoService } from '@/services/boletoService';
 import { danfeFiscal80 } from '@/lib/danfe80';
 // BLOCO 158: canal USB imprime o layout de REFERENCIA do dono (HTML 80mm)
 import { danfeFiscal80Html } from '@/lib/danfe80Html';
+// BLOCO 282: layout 110mm + configuração da largura do papel deste aparelho
+import { danfe110Html } from '@/lib/danfe110Html';
+import { lerLarguraPapel, dotsDaLargura } from '@/lib/impressao110';
 // BLOCO 200 (regra do dono): a divisão em 2 boletos é EXCLUSIVA da ROTA 5 —
 // casamento pelo vendedor da venda (id/nome, à prova de renome)
 import { isDavidVendedor } from '@/lib/equipe';
@@ -501,7 +504,10 @@ const PDV: React.FC<PDVProps> = ({ client, products, minhaCarga, vendedorId, onC
       // BLOCO 111: canal USB do PC — DANFE 80mm sai pela janela de impressão
       if (lerCanalImpressao() === 'USB') {
         // BLOCO 158: sai com o LAYOUT DE REFERENCIA do dono (HTML 80mm)
-        const html = await danfeFiscal80Html(cup);
+        // BLOCO 282: papel 110mm = layout próprio (danfe110Html — fonte maior,
+        // emitente/destinatário lado a lado, grade de impostos 4 casas)
+        const largura = lerLarguraPapel();
+        const html = largura === '110MM' ? await danfe110Html(cup) : await danfeFiscal80Html(cup);
         imprimirHtmlViaUsb(html, (m) => {
           setAppModal({ title: 'Cupom Fiscal', message: `Falha na impressão USB: ${m}`, icon: 'fa-solid fa-triangle-exclamation', iconColor: 'text-rose-500', type: 'error' });
         });
@@ -510,9 +516,13 @@ const PDV: React.FC<PDVProps> = ({ client, products, minhaCarga, vendedorId, onC
       }
       // BLOCO 185: BT sai com o MESMO LAYOUT do USB (raster do HTML de referência,
       // grade/barras/forma de pagamento idênticas). Fallback: texto 48 colunas.
+      // BLOCO 282: no rolo 110mm o raster sai com larguraDots 832 (104mm @203dpi)
+      // e o papel é o danfe110Html.
+      const larguraBt = lerLarguraPapel();
       const ok = await imprimirHtmlViaBt(
-        () => danfeFiscal80Html(cup, { raster: true }),
+        () => (larguraBt === '110MM' ? danfe110Html(cup, { raster: true }) : danfeFiscal80Html(cup, { raster: true })),
         () => texto,
+        { larguraDots: dotsDaLargura(larguraBt) },
       );
       if (ok) setAppModal({ title: 'Cupom Fiscal', message: 'Cupom fiscal enviado a impressora!', icon: 'fa-solid fa-circle-check', iconColor: 'text-emerald-500', type: 'success' });
       else setAppModal({ title: 'Cupom Fiscal', message: 'Impressao nao realizada — conecte a impressora Bluetooth.', icon: 'fa-solid fa-bluetooth-b', iconColor: 'text-blue-500', type: 'info' });

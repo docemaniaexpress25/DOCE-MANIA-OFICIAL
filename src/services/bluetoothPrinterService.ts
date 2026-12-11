@@ -187,7 +187,7 @@ export interface BluetoothPrinter {
   name: string;
 }
 
-export type PrinterWidth = '56MM' | '80MM';
+export type PrinterWidth = '56MM' | '80MM' | '110MM';
 
 export interface PrintOptions {
   skipConfirm?: boolean;
@@ -779,7 +779,10 @@ class BluetoothPrinterService {
    * Converts plain text with alignment markers into proper ESC/POS commands.
    */
   buildEscposBuffer(text: string, width: PrinterWidth): Uint8Array {
-    const cols = width === '80MM' ? 48 : 32;
+    // BLOCO 282: 110mm (rolo de 110mm) = 66 colunas (font A 12x24: 104mm/
+    // 1,5mm ≈ 69 — 66 com folga). 80mm = 48 | 56mm = 32. Sempre colunas
+    // inteiras: nada estoura a margem do rolo.
+    const cols = width === '80MM' ? 48 : width === '110MM' ? 66 : 32;
     const parts: Uint8Array[] = [];
 
     const push = (data: Uint8Array) => parts.push(data);
@@ -829,7 +832,9 @@ class BluetoothPrinterService {
         continue;
       }
 
-      if (width !== '80MM') {
+      // BLOCO 282: só o 56mm usa o bloco centralizado — 80mm e 110mm seguem
+      // em largura cheia (48/66 colunas).
+      if (width === '56MM') {
         // ------------------------------------------------------------
         // 56MM: imprime o cupom inteiro como um BLOCO CENTRALIZADO.
         // Todas as linhas sao normalizadas para 32 colunas e enviadas
@@ -848,8 +853,8 @@ class BluetoothPrinterService {
       }
 
       // ------------------------------------------------------------
-      // 80MM: layout em largura cheia (48 colunas). Cabecalhos entre
-      // asteriscos/obrigado centralizados, corpo a esquerda.
+      // 80MM/110MM: layout em largura cheia (48/66 colunas). Cabecalhos
+      // entre asteriscos/obrigado centralizados, corpo a esquerda.
       // ------------------------------------------------------------
       if (trimmed.includes('***') || trimmed.startsWith('CUPOM') || trimmed.includes('OBRIGADO')) {
         push(escpos.align(1)); // center

@@ -33,7 +33,10 @@
  */
 
 export type CanalImpressao = 'BT' | 'USB';
-export type PrinterWidth = '56MM' | '80MM';
+// BLOCO 282: '110MM' entra como largura de papel (rolo de 110mm) — o cupom
+// de texto sai em 66 colunas e a folha virtual usa 104mm (area imprimivel
+// da cabeca de 832 dots). '56MM' segue intocado.
+export type PrinterWidth = '56MM' | '80MM' | '110MM';
 
 const CANAL_KEY = 'docemania_canal_impressao';
 
@@ -146,16 +149,20 @@ async function corpoCupomHtmlComQr(texto: string, width: PrinterWidth): Promise<
     .join('\n');
 }
 
-/** Detalhes tipograficos por largura de papel (58mm = 32 colunas, 80mm = 48). */
+/** Detalhes tipograficos por largura de papel (58mm = 32 colunas, 80mm = 48,
+ *  BLOCO 282: 110mm = 66 colunas @ 104mm de folha).
+ *  BLOCO 282 — a conta do 110mm (mesma tecnica do BLOCO 113 no 80mm):
+ *  Courier New 12px = 7.2px por coluna -> 66 colunas = 475px (125mm) — nao
+ *  cabe nos 104mm imprimiveis (393px). letter-spacing -1.3px compacta:
+ *  475.2 - 66x1.3 = 389px = 103mm — a folha inteira dentro da area imprimivel
+ *  do rolo de 110mm em escala 100% do dialogo. */
 const detalhesPapel = (width: PrinterWidth) => ({
-  pageMm: width === '80MM' ? '80mm' : '58mm',
-  fontPx: width === '80MM' ? '12px' : '10.5px',
-  // BLOCO 113 (regra do dono): no 80mm o cupom saia PEQUENO — escala 120%
-  // assada na pagina virtual: fonte 12px e letter-spacing negativo que
-  // compacta as 48 colunas de volta para ~76mm. Imprimir na escala PADRAO
-  // (100%) do dialogo, sem escala personalizada.
-  espaco80: width === '80MM' ? 'letter-spacing: -1.2px;' : '',
-  espacoPeq80: width === '80MM' ? 'letter-spacing: -0.8px;' : '',
+  pageMm: width === '110MM' ? '104mm' : width === '80MM' ? '80mm' : '58mm',
+  fontPx: width === '56MM' ? '10.5px' : '12px',
+  // BLOCO 113 (80mm): escala 120% assada — fonte 12px + letter-spacing -1.2px.
+  // BLOCO 282 (110mm): mesma tecnica com -1.3px para as 66 colunas em 104mm.
+  espaco80: width === '110MM' ? 'letter-spacing: -1.3px;' : width === '80MM' ? 'letter-spacing: -1.2px;' : '',
+  espacoPeq80: width === '110MM' ? 'letter-spacing: -0.9px;' : width === '80MM' ? 'letter-spacing: -0.8px;' : '',
 });
 
 const cssReforco = (): string =>
@@ -399,6 +406,13 @@ const ABERTO_DOC = 'dm-impressao-doc';
 function imprimirDocViaIos(html: string): void {
   const { css, corpo } = extrairDocHtml(html);
 
+  // BLOCO 282: a pagina (rolo) de cada documento vem NO PROPRIO CSS do gerador
+  // (80mm = @page 70mm auto; 110mm = @page 103mm auto; boleto paisagem =
+  // @page 103mm auto + rotacao). Extrai a regra @page do documento e so usa
+  // o 70mm como fallback — antes era CHUMBADO 70mm e o papel 110mm saia com
+  // pagina do tamanho errado no AirPrint.
+  const pagina = css.match(/@page\s*\{[^}]*\}/)?.[0] || '@page { size: 70mm auto; margin: 0; }';
+
   try { document.getElementById(ABERTO_DOC)?.remove(); } catch { /* ja removido */ }
   try { document.getElementById(PAINEL_ID)?.remove(); } catch { /* ja removido */ }
 
@@ -408,10 +422,8 @@ function imprimirDocViaIos(html: string): void {
   overlay.innerHTML = `
 <style>
   /* BLOCO 163: 70mm = folga real da area imprimivel de qualquer termica
-     80mm (a cabeca tem 72mm/576 pontos, mas o driver reserva margens
-     fisicas — 72mm cortava o lado direito em 100% e so ficava bom a 98%).
-     Pagina mais estreita que a area imprimivel NUNCA corta. */
-  @page { size: 70mm auto; margin: 0; }
+     80mm — regra do próprio documento quando ele declara @page (BLOCO 282). */
+  ${pagina}
   #${ABERTO_DOC} { display: none; }
   @media print {
     html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }

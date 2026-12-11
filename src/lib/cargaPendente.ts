@@ -50,6 +50,32 @@ function colunaAusente(msg: string): boolean {
   return m.includes('casa_baixada') || m.includes('casa_delta') || m.includes('pgrst204') || m.includes('42703') || m.includes('could not find');
 }
 
+/**
+ * BLOCO 284 — sonda as colunas do SQL 283 ANTES de mover o estoque central.
+ * O envio PENDENTE só pode descontar o central SE conseguir gravar o rastro
+ * (casa_baixada + casa_delta): sem rastro, o aceite antigo descontaria DE NOVO
+ * (dupla baixa — o central perdia 2x a carga). Respeita o cache por processo.
+ */
+export async function sondarColunasCasa(db: SupabaseClient): Promise<boolean> {
+  if (colunasCasaOk === true) return true;
+  const { error } = await db
+    .from('cargas_pendentes')
+    .select('id, casa_baixada, casa_delta')
+    .limit(1);
+  if (!error) {
+    colunasCasaOk = true;
+    return true;
+  }
+  if (colunaAusente(error.message)) {
+    colunasCasaOk = false;
+    return false;
+  }
+  // erro de rede/permisso (cache true já teria retornado acima): FALSE por
+  // seguranca — sem rastro garantido, o envio NÃO desconta (o aceite antigo
+  // desconta; nunca dupla baixa)
+  return false;
+}
+
 /** Le uma pendencia — tenta com as colunas novas (SQL 283), fallback legado. */
 export async function lerPendenciaCarga(
   db: SupabaseClient,

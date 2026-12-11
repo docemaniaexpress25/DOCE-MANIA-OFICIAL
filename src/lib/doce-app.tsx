@@ -859,11 +859,13 @@ const App: React.FC = () => {
 
   // PENDENTE: grava a pendência no servidor — o vendedor aceita depois e a
   // casa baixa no ACEITE (mesma mecânica do aplicar, v2 server-side).
-  const syncVendedorCarga = async (vId: string, itens: { produtoId: string, quantidade: number }[]): Promise<{ ok: boolean; erro?: string }> => {
+  const syncVendedorCarga = async (vId: string, itens: { produtoId: string, quantidade: number }[]): Promise<{ ok: boolean; erro?: string; casaBaixada?: boolean; legado?: boolean }> => {
     const r = await cargaService.aplicarCarga(vId, itens, 'PENDENTE');
     if (r.ok) {
       fetchCargas();
-      return { ok: true };
+      // BLOCO 284: repassa ao admin se o CENTRAL descontou NO ENVIO (rastro
+      // gravado) ou se o desconto ficará para o ACEITE (SQL 283 pendente).
+      return { ok: true, casaBaixada: (r as any).casaBaixada === true, legado: (r as any).legado === true };
     }
     return { ok: false, erro: r.erro };
   };

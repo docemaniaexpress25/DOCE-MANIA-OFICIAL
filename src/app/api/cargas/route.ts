@@ -5,7 +5,7 @@ import { sessionFromRequest } from '@/lib/session';
 // SAI quando a van carrega e VOLTA quando a carga diminui, com rastro.
 import { kardexLog } from '@/lib/kardexLog';
 // BLOCO 283: carga PENDENTE desconta o central NO ENVIO + substituição de pendências
-import { cancelarPendenciasAbertas, gravarPendenciaCarga } from '@/lib/cargaPendente';
+import { cancelarPendenciasAbertas, gravarPendenciaCarga, sondarColunasCasa } from '@/lib/cargaPendente';
 
 /**
  * BLOCO 217 — POST /api/cargas (unifica o fluxo do Bloco 29 sem MODO)
@@ -116,6 +116,20 @@ export async function POST(req: NextRequest) {
       }
 
       // BLOCO 283: movimento da CASA no ENVIO (não no aceite) — kardex origem CARGA
+      // BLOCO 284 (correção da dupla baixa): o desconto NO ENVIO só acontece
+      // quando as colunas do rastro existem (SQL 283 rodado). Sem rastro, a
+      // pendência sai LEGADA e o ACEITE antigo desconta — se o envio também
+      // descontasse, o central perderia 2x a carga (era o "estoque sumindo do
+      // nada" mesmo depois do deploy: envio + aceite ambos debitavam).
+      const rastroOk = await sondarColunasCasa(supabase);
+      if (!rastroOk) {
+        const gravL = await gravarPendenciaCarga(supabase, vendedorId, itens.map(i => ({ produtoid: i.produtoId, quantidade: i.quantidade })), {});
+        if (!gravL.ok) {
+          return NextResponse.json({ ok: false, erro: 'Erro ao gravar a carga pendente.', detalhe: gravL.erro }, { status: 500 });
+        }
+        return NextResponse.json({ ok: true, acao, casaBaixada: false, legado: true });
+      }
+
       for (const d of deltasP) {
         if (d.delta === 0) continue;
         const p = prodMapP.get(d.produtoId);
@@ -146,7 +160,30 @@ export async function POST(req: NextRequest) {
         casaDelta,
       );
       if (!grav.ok) {
-        return NextResponse.json({ ok: false, erro: 'Erro ao gravar a carga pendente.', detalhe: grav.erro }, { status: 500 });
+        // BLOCO 284: gravação do rastro falhou DEPOIS do desconto — devolve o
+        // que foi debitado (undo) para nunca descontar sem rastro e reenvia no
+        // formato legado (o aceite antigo desconta).
+        console.error('[api/cargas] rastro da pendencia falhou apos o desconto — desfazendo:', grav.erro);
+        for (const d of deltasP) {
+          if (d.delta === 0) continue;
+          const { data: pU } = await supabase.from('products').select('estoque_principal').eq('id', d.produtoId).maybeSingle();
+          const atualU = Number((pU as Record<string, unknown> | null)?.estoque_principal ?? 0);
+          await supabase.from('products').update({ [colCasa]: Math.max(0, atualU + d.delta) }).eq('id', d.produtoId);
+        }
+        await kardexLog(supabase, deltasP
+          .filter(d => d.delta !== 0)
+          .map(d => ({
+            produtoId: d.produtoId,
+            tipo: d.delta > 0 ? 'ENTRADA' : 'SAIDA',
+            origem: 'CARGA',
+            quantidade: Math.abs(d.delta),
+            referencia: `van ${String(vendedorId).slice(0, 8)} (desconto do envio desfeito — rastro falhou)`,
+          })));
+        const gravL2 = await gravarPendenciaCarga(supabase, vendedorId, itens.map(i => ({ produtoid: i.produtoId, quantidade: i.quantidade })), {});
+        if (!gravL2.ok) {
+          return NextResponse.json({ ok: false, erro: 'Erro ao gravar a carga pendente.', detalhe: gravL2.erro }, { status: 500 });
+        }
+        return NextResponse.json({ ok: true, acao, casaBaixada: false, legado: true });
       }
       return NextResponse.json({ ok: true, acao, casaBaixada: true, legado: grav.legado });
     }

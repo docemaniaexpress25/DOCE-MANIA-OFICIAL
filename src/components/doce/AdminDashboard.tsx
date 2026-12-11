@@ -100,7 +100,7 @@ interface AdminDashboardProps {
   deleteProduct: (id: string) => void;
   registerStockEntry: (id: string, q: number, c: number) => void;
   adjustStockManual: (id: string, q: number, t: 'ADICAO' | 'SUBTRACAO') => void;
-  syncVendedorCarga: (vId: string, itens: { produtoId: string, quantidade: number }[]) => Promise<{ ok: boolean; erro?: string }>;
+  syncVendedorCarga: (vId: string, itens: { produtoId: string, quantidade: number }[]) => Promise<{ ok: boolean; erro?: string; casaBaixada?: boolean; legado?: boolean }>;
   applyCargaDirectly: (vId: string, itens: { produtoId: string, quantidade: number }[]) => Promise<{ ok: boolean; erro?: string }>;
   // BLOCO 283: pendências aguardando aceite (carga JÁ descontou o central no envio)
   cargasPendentes?: CargaPendente[];
@@ -1234,7 +1234,12 @@ ${remessaBloco}
     const itens = montarItensCarga();
     const r = await props.syncVendedorCarga(selectedVendedorId, itens);
     setShowConfirmSync(false);
-    if (r?.ok) showToast('Carga enviada! O ESTOQUE CENTRAL JÁ DESCONTOU — o vendedor precisa aceitar na aba Minha Carga (ou recusar, e as unidades voltam).', 'success');
+    if (r?.ok) {
+      // BLOCO 284: o aviso depende do rastro — com colunas do SQL 283 o central
+      // JÁ descontou no envio; sem elas (SQL pendente) o desconto é NO ACEITE.
+      if (r.legado) showToast('Carga enviada! AVISO: o desconto do estoque central acontece quando o vendedor ACEITAR (rode o SQL 284 para descontar no envio).', 'success');
+      else showToast('Carga enviada! O ESTOQUE CENTRAL JÁ DESCONTOU — o vendedor precisa aceitar na aba Minha Carga (ou recusar, e as unidades voltam).', 'success');
+    }
     else showToast(r?.erro || 'Erro ao enviar a carga.', 'error');
   };
 

@@ -80,7 +80,7 @@ export const cargaService = {
    * servidor: movimento da CASA (estoque central) e substituição da carga.
    * acao: 'APLICAR' (aplica agora) | 'PENDENTE' (vendedor aceita depois).
    */
-  async aplicarCarga(vendedorId: string, itens: { produtoId: string; quantidade: number }[], acao: 'APLICAR' | 'PENDENTE'): Promise<{ ok: boolean; erro?: string; detalhe?: any }> {
+  async aplicarCarga(vendedorId: string, itens: { produtoId: string; quantidade: number }[], acao: 'APLICAR' | 'PENDENTE'): Promise<{ ok: boolean; erro?: string; detalhe?: any; casaBaixada?: boolean; legado?: boolean }> {
     const { authHeaders } = await import('./userService');
     try {
       const res = await fetch('/api/cargas', {
@@ -90,7 +90,9 @@ export const cargaService = {
       });
       const d = await res.json().catch(() => null);
       if (!res.ok) return { ok: false, erro: d?.erro || d?.error || 'Erro ao gravar a carga.', detalhe: d?.detalhe };
-      return { ok: true };
+      // BLOCO 284: repassa casaBaixada/legado (rastro do desconto do central no
+      // envio PENDENTE) para o toast avisar quando o desconto fica para o aceite.
+      return { ok: true, casaBaixada: d?.casaBaixada === true, legado: d?.legado === true };
     } catch {
       return { ok: false, erro: 'Falha de conexao ao gravar a carga.' };
     }
